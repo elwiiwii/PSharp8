@@ -143,7 +143,7 @@ public sealed class HotReloadableSettingsTests : IDisposable
         using var sut = new HotReloadableSettings<TestSettings>(path);
 
         File.WriteAllText(path, """{"Value":77,"Label":"updated"}""");
-        await Task.Delay(500); // wait > 300ms debounce
+        await Task.Delay(500, TestContext.Current.CancellationToken); // wait > 300ms debounce
 
         sut.FlushPending();
 
@@ -161,7 +161,7 @@ public sealed class HotReloadableSettingsTests : IDisposable
         sut.Changed += v => received = v;
 
         File.WriteAllText(path, """{"Value":88,"Label":"fired"}""");
-        await Task.Delay(500); // wait > 300ms debounce
+        await Task.Delay(500, TestContext.Current.CancellationToken); // wait > 300ms debounce
 
         sut.FlushPending();
 
@@ -178,7 +178,7 @@ public sealed class HotReloadableSettingsTests : IDisposable
         sut.Changed += _ => changed = true;
 
         File.WriteAllText(path, """{"Value":99,"Label":"too-soon"}""");
-        await Task.Delay(50); // well within debounce window
+        await Task.Delay(50, TestContext.Current.CancellationToken); // well within debounce window
 
         sut.FlushPending();
 
