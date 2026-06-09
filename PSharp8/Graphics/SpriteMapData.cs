@@ -5,92 +5,83 @@ namespace PSharp8.Graphics;
 
 internal class SpriteMapData
 {
-    private const int SPRITE_WIDTH = 8;
-    private const int SPRITE_HEIGHT = 8;
+    private const int SpriteWidth = 8;
+    private const int SpriteHeight = 8;
     private readonly Texture2D _originalSpritesheetTexture;
-    private readonly Color[] _spritesheetData;
-    private readonly int _spriteSheetWidth;
-    private readonly int _spriteSheetHeight;
-    private readonly int _spriteCount;
-    private int _spritesheetVersion;
     private readonly Texture2D _originalMapTexture;
     private readonly int[] _mapData;
-    private readonly int _mapWidth;
-    private readonly int _mapHeight;
-    private int _mapVersion;
     private readonly int[] _originalFlags;
     private readonly int[] _flagData;
 
-    internal int SpriteSheetWidth => _spriteSheetWidth;
-    internal int SpriteSheetHeight => _spriteSheetHeight;
-    internal int SpritesPerRow => _spriteSheetWidth / SPRITE_WIDTH;
-    internal int SpriteCount => _spriteCount;
-    internal int SpritesheetVersion => _spritesheetVersion;
-    internal int MapWidth => _mapWidth;
-    internal int MapHeight => _mapHeight;
-    internal int MapVersion => _mapVersion;
-
-    internal Color[] SpritesheetData => _spritesheetData;
+    internal int SpriteSheetWidth { get; }
+    internal int SpriteSheetHeight { get; }
+    internal int SpritesPerRow => SpriteSheetWidth / SpriteWidth;
+    internal int SpriteCount { get; }
+    internal int SpritesheetVersion { get; private set; }
+    internal int MapWidth { get; }
+    internal int MapHeight { get; }
+    internal int MapVersion { get; private set; }
+    internal Color[] SpritesheetData { get; }
 
     internal SpriteMapData(
         Texture2D spriteTexture,
         Texture2D mapTexture,
         string flagString)
     {
-        if (spriteTexture.Width % SPRITE_WIDTH != 0 || spriteTexture.Height % SPRITE_HEIGHT != 0)
+        if (spriteTexture.Width % SpriteWidth != 0 || spriteTexture.Height % SpriteHeight != 0)
             throw new ArgumentException(
-                $"Sprite texture dimensions ({spriteTexture.Width}x{spriteTexture.Height}) must be multiples of {SPRITE_WIDTH}.",
+                $"Sprite texture dimensions ({spriteTexture.Width}x{spriteTexture.Height}) must be multiples of {SpriteWidth}.",
                 nameof(spriteTexture));
 
-        if (mapTexture.Width % SPRITE_WIDTH != 0 || mapTexture.Height % SPRITE_HEIGHT != 0)
+        if (mapTexture.Width % SpriteWidth != 0 || mapTexture.Height % SpriteHeight != 0)
             throw new ArgumentException(
-                $"Map texture dimensions ({mapTexture.Width}x{mapTexture.Height}) must be multiples of {SPRITE_WIDTH}.",
+                $"Map texture dimensions ({mapTexture.Width}x{mapTexture.Height}) must be multiples of {SpriteWidth}.",
                 nameof(mapTexture));
 
         _originalSpritesheetTexture = spriteTexture ?? throw new ArgumentNullException(nameof(spriteTexture));
-        _spriteSheetWidth = spriteTexture.Width;
-        _spriteSheetHeight = spriteTexture.Height;
-        _spriteCount = (_spriteSheetWidth / SPRITE_WIDTH) * (_spriteSheetHeight / SPRITE_HEIGHT);
+        SpriteSheetWidth = spriteTexture.Width;
+        SpriteSheetHeight = spriteTexture.Height;
+        SpriteCount = (SpriteSheetWidth / SpriteWidth) * (SpriteSheetHeight / SpriteHeight);
         _originalMapTexture = mapTexture ?? throw new ArgumentNullException(nameof(mapTexture));
-        _mapWidth = mapTexture.Width / SPRITE_WIDTH;
-        _mapHeight = mapTexture.Height / SPRITE_HEIGHT;
-        _originalFlags = (flagString ?? "").Chunk(2)
+        MapWidth = mapTexture.Width / SpriteWidth;
+        MapHeight = mapTexture.Height / SpriteHeight;
+        _originalFlags = flagString.Chunk(2)
             .Select(c => Convert.ToInt32(new string(c), 16))
-            .Concat(Enumerable.Repeat(0, _spriteCount))
-            .Take(_spriteCount)
+            .Concat(Enumerable.Repeat(0, SpriteCount))
+            .Take(SpriteCount)
             .ToArray();
         _flagData = (int[])_originalFlags.Clone();
 
-        _spritesheetData = new Color[_spriteSheetWidth * _spriteSheetHeight];
-        _mapData = new int[_mapWidth * _mapHeight];
+        SpritesheetData = new Color[SpriteSheetWidth * SpriteSheetHeight];
+        _mapData = new int[MapWidth * MapHeight];
 
         Reload();
     }
 
     internal void Reload()
     {
-        _originalSpritesheetTexture.GetData(_spritesheetData);
+        _originalSpritesheetTexture.GetData(SpritesheetData);
 
         int mapTexWidth = _originalMapTexture.Width;
         Color[] mapPixels = new Color[_originalMapTexture.Width * _originalMapTexture.Height];
         _originalMapTexture.GetData(mapPixels);
 
-        int spritesPerRow = _spriteSheetWidth / SPRITE_WIDTH;
+        int spritesPerRow = SpriteSheetWidth / SpriteWidth;
 
-        for (int cy = 0; cy < _mapHeight; cy++)
+        for (int cy = 0; cy < MapHeight; cy++)
         {
-            for (int cx = 0; cx < _mapWidth; cx++)
+            for (int cx = 0; cx < MapWidth; cx++)
             {
-                _mapData[cx + cy * _mapWidth] = FindMatchingSpriteIndex(
+                _mapData[cx + cy * MapWidth] = FindMatchingSpriteIndex(
                     mapPixels, mapTexWidth,
-                    cx * SPRITE_WIDTH, cy * SPRITE_HEIGHT,
+                    cx * SpriteWidth, cy * SpriteHeight,
                     spritesPerRow);
             }
         }
 
-        Array.Copy(_originalFlags, _flagData, _spriteCount);
-        _spritesheetVersion++;
-        _mapVersion++;
+        Array.Copy(_originalFlags, _flagData, SpriteCount);
+        SpritesheetVersion++;
+        MapVersion++;
     }
 
     private int FindMatchingSpriteIndex(
@@ -98,18 +89,18 @@ internal class SpriteMapData
         int tileOriginX, int tileOriginY,
         int spritesPerRow)
     {
-        for (int si = 0; si < _spriteCount; si++)
+        for (int si = 0; si < SpriteCount; si++)
         {
-            int spriteOriginX = (si % spritesPerRow) * SPRITE_WIDTH;
-            int spriteOriginY = (si / spritesPerRow) * SPRITE_HEIGHT;
+            int spriteOriginX = (si % spritesPerRow) * SpriteWidth;
+            int spriteOriginY = (si / spritesPerRow) * SpriteHeight;
 
             bool match = true;
-            for (int py = 0; py < SPRITE_HEIGHT && match; py++)
+            for (int py = 0; py < SpriteHeight && match; py++)
             {
-                for (int px = 0; px < SPRITE_WIDTH && match; px++)
+                for (int px = 0; px < SpriteWidth && match; px++)
                 {
                     Color mapColor    = mapPixels[(tileOriginX + px) + (tileOriginY + py) * mapTexWidth];
-                    Color spriteColor = _spritesheetData[(spriteOriginX + px) + (spriteOriginY + py) * _spriteSheetWidth];
+                    Color spriteColor = SpritesheetData[(spriteOriginX + px) + (spriteOriginY + py) * SpriteSheetWidth];
                     if (mapColor != spriteColor)
                     {
                         match = false;
@@ -127,44 +118,44 @@ internal class SpriteMapData
 
     internal Color GetSpritePixel(int x, int y)
     {
-        if (x < 0 || x >= _spriteSheetWidth || y < 0 || y >= _spriteSheetHeight)
+        if (x < 0 || x >= SpriteSheetWidth || y < 0 || y >= SpriteSheetHeight)
             return Color.Black;
 
-        return _spritesheetData[x + y * _spriteSheetWidth];
+        return SpritesheetData[x + y * SpriteSheetWidth];
     }
 
     internal void SetSpritePixel(int x, int y, Color color)
     {
-        if (x < 0 || x >= _spriteSheetWidth || y < 0 || y >= _spriteSheetHeight)
+        if (x < 0 || x >= SpriteSheetWidth || y < 0 || y >= SpriteSheetHeight)
             return;
 
-        _spritesheetData[x + y * _spriteSheetWidth] = color;
-        _spritesheetVersion++;
+        SpritesheetData[x + y * SpriteSheetWidth] = color;
+        SpritesheetVersion++;
     }
 
     internal int GetFlag(int n)
     {
-        if (n < 0 || n >= _spriteCount) return 0;
+        if (n < 0 || n >= SpriteCount) return 0;
         return _flagData[n];
     }
 
     internal bool GetFlag(int n, int bit)
     {
-        if (n < 0 || n >= _spriteCount) return false;
-        if (bit < 0 || bit > 7) return false;
+        if (n < 0 || n >= SpriteCount) return false;
+        if (bit is < 0 or > 7) return false;
         return (_flagData[n] >> bit & 1) == 1;
     }
 
     internal void SetFlag(int n, int value)
     {
-        if (n < 0 || n >= _spriteCount) return;
+        if (n < 0 || n >= SpriteCount) return;
         _flagData[n] = value & 0xFF;
     }
 
     internal void SetFlag(int n, int bit, bool v)
     {
-        if (n < 0 || n >= _spriteCount) return;
-        if (bit < 0 || bit > 7) return;
+        if (n < 0 || n >= SpriteCount) return;
+        if (bit is < 0 or > 7) return;
         if (v)
             _flagData[n] |= 1 << bit;
         else
@@ -173,22 +164,22 @@ internal class SpriteMapData
 
     internal int GetMapTile(int x, int y)
     {
-        if (x < 0 || x >= _mapWidth || y < 0 || y >= _mapHeight)
+        if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight)
             return 0;
 
-        return _mapData[x + y * _mapWidth];
+        return _mapData[x + y * MapWidth];
     }
 
     internal void SetMapTile(int x, int y, int spriteNumber)
     {
-        if (x < 0 || x >= _mapWidth || y < 0 || y >= _mapHeight)
+        if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight)
             return;
 
-        if (spriteNumber < 0 || spriteNumber >= _spriteCount)
+        if (spriteNumber < 0 || spriteNumber >= SpriteCount)
             return;
 
-        _mapData[x + y * _mapWidth] = spriteNumber;
-        _mapVersion++;
+        _mapData[x + y * MapWidth] = spriteNumber;
+        MapVersion++;
     }
 
     internal void MapToSpritesheet1D(
@@ -202,8 +193,8 @@ internal class SpriteMapData
         if (length <= 0 || @base <= 0)
             return;
 
-        int mapStartIndex = cellX + (cellY * _mapWidth);
-        int spriteStartIndex = destX + (destY * _spriteSheetWidth);
+        int mapStartIndex = cellX + (cellY * MapWidth);
+        int spriteStartIndex = destX + (destY * SpriteSheetWidth);
         int pixelsWritten = 0;
 
         for (int pixelOffset = 0; pixelOffset < length; pixelOffset++)
@@ -214,18 +205,18 @@ internal class SpriteMapData
             if (mapIndex < 0 || mapIndex >= _mapData.Length)
                 break;
 
-            if (spriteIndex < 0 || spriteIndex >= _spritesheetData.Length)
+            if (spriteIndex < 0 || spriteIndex >= SpritesheetData.Length)
                 break;
 
             int tile = _mapData[mapIndex];
             int splitValue = (pixelOffset % 2 == 0) ? (tile % @base) : (tile / @base);
             Color color = Pico8.BasePalette.ElementAt(splitValue % @base).Key;
-            _spritesheetData[spriteIndex] = color;
+            SpritesheetData[spriteIndex] = color;
             pixelsWritten++;
         }
 
         if (pixelsWritten > 0)
-            _spritesheetVersion++;
+            SpritesheetVersion++;
     }
 
     internal void MapToSpritesheet2D(
@@ -253,33 +244,33 @@ internal class SpriteMapData
             int sourceCellX = cellX + (sourceCellOffset % cellW);
             int sourceCellY = cellY + (sourceCellOffset / cellW);
 
-            if (sourceCellX < 0 || sourceCellX >= _mapWidth || sourceCellY < 0 || sourceCellY >= _mapHeight)
+            if (sourceCellX < 0 || sourceCellX >= MapWidth || sourceCellY < 0 || sourceCellY >= MapHeight)
                 break;
 
             int destinationX = destX + (i % destW);
             int destinationY = destY + (i / destW);
 
-            if (destinationX < 0 || destinationX >= _spriteSheetWidth || destinationY < 0 || destinationY >= _spriteSheetHeight)
+            if (destinationX < 0 || destinationX >= SpriteSheetWidth || destinationY < 0 || destinationY >= SpriteSheetHeight)
                 break;
 
-            int tile = _mapData[sourceCellX + (sourceCellY * _mapWidth)];
+            int tile = _mapData[sourceCellX + (sourceCellY * MapWidth)];
             int splitValue = (i % 2 == 0) ? (tile % @base) : (tile / @base);
             Color color = Pico8.BasePalette.ElementAt(splitValue % @base).Key;
-            _spritesheetData[destinationX + (destinationY * _spriteSheetWidth)] = color;
+            SpritesheetData[destinationX + (destinationY * SpriteSheetWidth)] = color;
             pixelsWritten++;
         }
 
         if (pixelsWritten > 0)
-            _spritesheetVersion++;
+            SpritesheetVersion++;
     }
 
     internal Rectangle GetSpriteSourceRect(int spriteIndex, int widthSprites = 1, int heightSprites = 1)
     {
-        int spritesPerRow = _spriteSheetWidth / SPRITE_WIDTH;
+        int spritesPerRow = SpriteSheetWidth / SpriteWidth;
         return new Rectangle(
-            (spriteIndex % spritesPerRow) * SPRITE_WIDTH,
-            (spriteIndex / spritesPerRow) * SPRITE_HEIGHT,
-            widthSprites * SPRITE_WIDTH,
-            heightSprites * SPRITE_HEIGHT);
+            (spriteIndex % spritesPerRow) * SpriteWidth,
+            (spriteIndex / spritesPerRow) * SpriteHeight,
+            widthSprites * SpriteWidth,
+            heightSprites * SpriteHeight);
     }
 }

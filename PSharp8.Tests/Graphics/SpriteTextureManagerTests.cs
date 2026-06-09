@@ -512,6 +512,25 @@ public class SpriteTextureManagerTests(FnaFixture fixture) : GraphicsTestBase(fi
 
     // -------------------------------------------------------------------------
     #endregion
+    #region GetScaledRegionTexture – argument validation
+    // -------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(9, 0, 8, 8)]  // x right-edge: 9+8=17 > 16
+    [InlineData(0, 9, 8, 8)]  // y bottom-edge: 9+8=17 > 16
+    [InlineData(-1, 0, 8, 8)] // negative sx
+    [InlineData(0, -1, 8, 8)] // negative sy
+    public void GetScaledRegionTexture_Throws_WhenSourceRectOutOfBounds(int sx, int sy, int sw, int sh)
+    {
+        var (_, stm, _) = MakeManager(sheetW: 16, sheetH: 16);
+
+        var act = () => stm.GetScaledRegionTexture(sx, sy, sw, sh, dw: sw, dh: sh);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    // -------------------------------------------------------------------------
+    #endregion
     #region Dispose – sprite cache
     // -------------------------------------------------------------------------
 

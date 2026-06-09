@@ -127,6 +127,69 @@ public class PaletteManagerTests
         pm.PaletteVersion.Should().Be(before + 1);
     }
 
+    [Fact]
+    public void SetTransparency_PreservesRgbChannels_InMappedValue()
+    {
+        // Only A is modified; R/G/B must be untouched so premultiplication
+        // at the GPU texture boundary can be applied correctly.
+        var pm = new PaletteManager();
+        Color before = pm.PaletteMap[DarkBlue];
+
+        pm.SetTransparency(DarkBlue, 128);
+
+        Color after = pm.PaletteMap[DarkBlue];
+        after.R.Should().Be(before.R);
+        after.G.Should().Be(before.G);
+        after.B.Should().Be(before.B);
+    }
+
+    // -------------------------------------------------------------------------
+    #endregion
+    #region SetAllTransparency
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void SetAllTransparency_SetsAlphaOnAllEntries()
+    {
+        var pm = new PaletteManager();
+
+        pm.SetAllTransparency(64);
+
+        foreach (var (_, value) in pm.PaletteMap)
+            value.A.Should().Be(64);
+    }
+
+    [Fact]
+    public void SetAllTransparency_PreservesRgbChannels_InAllEntries()
+    {
+        // Only A is modified on every entry; R/G/B must be untouched so that
+        // premultiplication at the GPU texture boundary works correctly.
+        var pm = new PaletteManager();
+        var originalRgb = pm.PaletteMap
+            .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.R, kvp.Value.G, kvp.Value.B));
+
+        pm.SetAllTransparency(0);
+
+        foreach (var (key, value) in pm.PaletteMap)
+        {
+            var (r, g, b) = originalRgb[key];
+            value.R.Should().Be(r, because: $"R of {key} should be unchanged");
+            value.G.Should().Be(g, because: $"G of {key} should be unchanged");
+            value.B.Should().Be(b, because: $"B of {key} should be unchanged");
+        }
+    }
+
+    [Fact]
+    public void SetAllTransparency_IncrementsVersionByOne()
+    {
+        var pm = new PaletteManager();
+        int before = pm.PaletteVersion;
+
+        pm.SetAllTransparency(0);
+
+        pm.PaletteVersion.Should().Be(before + 1);
+    }
+
     // -------------------------------------------------------------------------
     #endregion
     #region ResetPalette

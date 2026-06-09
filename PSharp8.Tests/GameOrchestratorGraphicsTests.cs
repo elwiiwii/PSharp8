@@ -56,6 +56,18 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
         public IReadOnlyList<SfxPack> Sfx => [];
     }
 
+    // Scene with SpritesPath set but no MapPath — used to verify independent loading.
+    private sealed class SpriteOnlyScene : IScene
+    {
+        public string? Name => null;
+        public void Init(ISceneSetup setup) { }
+        public string? SpritesPath => "NonExistentSprite";
+        public string? MapPath => null;
+        public string? FlagData => null;
+        public IReadOnlyList<Soundtrack> Music => [];
+        public IReadOnlyList<SfxPack> Sfx => [];
+    }
+
     // --------------------------------------------------
     #endregion
     #region Constructor — null guards
@@ -178,6 +190,17 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
         using var sut = BuildOrchestrator();
 
         sut.SmManager.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Constructor_AttemptsSpritesheetLoad_WhenSpritesPathSetAndMapPathNull()
+    {
+        // Before fix: compound condition (SpritesPath && MapPath) silently fell to the
+        // else branch when MapPath was null, so the sprite file was never loaded.
+        // After fix: SpritesPath is loaded independently; a missing file throws.
+        var act = () => BuildOrchestrator(new SpriteOnlyScene());
+
+        act.Should().Throw<FileNotFoundException>();
     }
 
     // --------------------------------------------------

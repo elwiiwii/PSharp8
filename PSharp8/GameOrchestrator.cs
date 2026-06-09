@@ -123,22 +123,29 @@ public class GameOrchestrator : IDisposable
         Texture2D mapTexture;
         string flagString;
 
-        if (scene.SpritesPath is not null && scene.MapPath is not null)
+        if (scene.SpritesPath is not null)
         {
             var spritesFullPath = Path.Combine(_texturesDirectory, scene.SpritesPath + ".png");
-            var mapFullPath     = Path.Combine(_texturesDirectory, scene.MapPath + ".png");
             using var spriteStream = File.OpenRead(spritesFullPath);
             spriteTexture = Texture2D.FromStream(_graphicsDevice, spriteStream);
-            using var mapStream = File.OpenRead(mapFullPath);
-            mapTexture = Texture2D.FromStream(_graphicsDevice, mapStream);
-            flagString = scene.FlagData is not null ? File.ReadAllText(scene.FlagData) : "";
         }
         else
         {
             spriteTexture = new Texture2D(_graphicsDevice, 128, 128);
-            mapTexture = new Texture2D(_graphicsDevice, 128 * 8, 64 * 8);
-            flagString = "";
         }
+
+        if (scene.MapPath is not null)
+        {
+            var mapFullPath = Path.Combine(_texturesDirectory, scene.MapPath + ".png");
+            using var mapStream = File.OpenRead(mapFullPath);
+            mapTexture = Texture2D.FromStream(_graphicsDevice, mapStream);
+        }
+        else
+        {
+            mapTexture = new Texture2D(_graphicsDevice, 128 * 8, 64 * 8);
+        }
+
+        flagString = scene.FlagData is not null ? File.ReadAllText(scene.FlagData) : "";
 
         var smData = new SpriteMapData(spriteTexture, mapTexture, flagString);
         var lru = new LruCache<SpriteSnapshot, Texture2D>();

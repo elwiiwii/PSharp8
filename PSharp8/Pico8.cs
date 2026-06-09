@@ -87,7 +87,7 @@ public static class Pico8
     /// https://pico-8.fandom.com/wiki/Camera
     /// </summary>
     public static void Camera()
-        => Orch.GraphicsManager.Camera(0, 0);
+        => Orch.GraphicsManager.Camera();
 
     public static void Camera(double x, double y)
         => Orch.GraphicsManager.Camera((int)x, (int)y);
@@ -188,7 +188,16 @@ public static class Pico8
 
     public static void Pal(F32 index, Color color)
         => Orch.GraphicsManager.Pal(BasePalette.ElementAt(F32.FloorToInt(index)).Key, color);
+    
+    /// <summary>
+    /// https://pico-8.fandom.com/wiki/Pal
+    /// </summary>
+    public static void PalAll(double value)
+        => Orch.GraphicsManager.PalAll(BasePalette.ElementAt((int)value).Key);
 
+    public static void PalAll(Color color)
+        => Orch.GraphicsManager.PalAll(color);
+        
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Palt
     /// </summary>
@@ -206,6 +215,18 @@ public static class Pico8
 
     public static void Palt(F32 index, F32 opacity)
         => Orch.GraphicsManager.Palt(BasePalette.ElementAt(F32.FloorToInt(index)).Key, F32.FloorToInt(opacity));
+    
+    /// <summary>
+    /// https://pico-8.fandom.com/wiki/Palt
+    /// </summary>
+    public static void PaltAll(bool isTransparent)
+        => Orch.GraphicsManager.PaltAll(isTransparent ? 0 : 255);
+
+    public static void PaltAll(double opacity)
+        => Orch.GraphicsManager.PaltAll((int)opacity);
+
+    public static void PaltAll(F32 opacity)
+        => Orch.GraphicsManager.PaltAll(F32.FloorToInt(opacity));
 
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Print
@@ -317,8 +338,8 @@ public static class Pico8
     /// https://pico-8.fandom.com/wiki/Spr
     /// </summary>
     public static void Spr(double index, double x = 0, double y = 0, double width = 1.0, double height = 1.0,
-            bool flip_x = false, bool flip_y = false)
-        => Orch.GraphicsManager.Spr((int)index, (int)x, (int)y, (int)width, (int)height, flip_x, flip_y);
+            bool flipX = false, bool flipY = false)
+        => Orch.GraphicsManager.Spr((int)index, (int)x, (int)y, (int)width, (int)height, flipX, flipY);
 
     public static void Spr(F32 index, F32 x, F32 y, F32 width, F32 height, bool flipX = false, bool flipY = false)
         => Orch.GraphicsManager.Spr(F32.FloorToInt(index), F32.FloorToInt(x), F32.FloorToInt(y),
@@ -524,7 +545,7 @@ public static class Pico8
     /// https://pico-8.fandom.com/wiki/Rnd
     /// </summary>
     public static F32 Rnd()
-        => Orch.MathManager.Rnd(F32.One, null);
+        => Orch.MathManager.Rnd(F32.One);
 
     public static F32 Rnd(double max, Random? random = null)
         => Orch.MathManager.Rnd(F32.FromDouble(max), random);

@@ -532,6 +532,24 @@ public class RenderingOperationsTests(FnaFixture fixture) : GraphicsTestBase(fix
         cache.Count.Should().Be(0);
     }
 
+    // --- Transparency ---
+
+    [Fact]
+    public void Spr_RendersBackgroundColor_WhenAllPaletteColorsSetTransparentViaPaltAll()
+    {
+        // PaltAll(0) sets A=0 on every mapped palette value. Without premultiplication
+        // the straight-alpha RGB is still contributed to the GPU blend → white bleed.
+        // With premultiplication the pixels become (0,0,0,0) → fully transparent.
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 8, sheetH: 8, fillColor: DarkBlue);
+        var pixels = RenderToTarget(8, 8, DarkGreen, gm =>
+        {
+            gm.PaltAll(0);
+            gm.Spr(0, 0, 0);
+        }, pm: pm, stm: stm);
+
+        pixels[0].Should().Be(DarkGreen);
+    }
+
     // -------------------------------------------------------------------------
     #endregion
     #region Sspr
@@ -969,6 +987,91 @@ public class RenderingOperationsTests(FnaFixture fixture) : GraphicsTestBase(fix
             stm.Tick();
 
         cache.Count.Should().Be(0);
+    }
+
+    // --- Non-standard spritesheet ---
+
+    [Fact]
+    public void Sspr_RendersSprite_WithNonStandardSheetSize()
+    {
+        // 24×16 sheet (3×2 sprites) — not the default 128×128
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 24, sheetH: 16, fillColor: DarkBlue);
+        var pixels = RenderToTarget(8, 8, Black, gm =>
+            gm.Sspr(16, 8, 8, 8, 0, 0, 8, 8), pm: pm, stm: stm);
+
+        pixels[0].Should().Be(DarkBlue);
+    }
+
+    [Fact]
+    public void Sspr_PassesTransparentPixels_WhenBackgroundIsNonPaletteTransparent()
+    {
+        // Spritesheet has Color.Transparent (A=0) pixels that are NOT a PICO-8 palette
+        // key — they pass through palette mapping unchanged and render as transparent,
+        // letting the background show through.
+        var customPixels = new Color[8 * 8];
+        Array.Fill(customPixels, Color.Transparent);
+        customPixels[0] = DarkBlue; // one opaque pixel at top-left
+
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 8, sheetH: 8, customPixels: customPixels);
+        var pixels = RenderToTarget(8, 8, DarkGreen, gm =>
+            gm.Sspr(0, 0, 8, 8, 0, 0, 8, 8), pm: pm, stm: stm);
+
+        pixels[0].Should().Be(DarkBlue);  // opaque pixel renders at its own color
+        pixels[1].Should().Be(DarkGreen); // transparent pixel shows the background
+    }
+
+    // --- Transparency via PaltAll ---
+
+    [Fact]
+    public void Sspr_RendersBackgroundColor_WhenAllPaletteColorsSetTransparentViaPaltAll()
+    {
+        // PaltAll(0) sets A=0 on every mapped palette value. Without premultiplication
+        // the straight-alpha RGB is still contributed to the GPU blend → white bleed.
+        // With premultiplication the pixels become (0,0,0,0) → fully transparent.
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 8, sheetH: 8, fillColor: DarkBlue);
+        var pixels = RenderToTarget(8, 8, DarkGreen, gm =>
+        {
+            gm.PaltAll(0);
+            gm.Sspr(0, 0, 8, 8, 0, 0, 8, 8);
+        }, pm: pm, stm: stm);
+
+        pixels[0].Should().Be(DarkGreen);
+    }
+
+    [Fact]
+    public void Sspr_RendersHalfIntensity_WhenSingleColorSetToHalfOpacity()
+    {
+        // DarkBlue (29,43,83) with A=128 premultiplied over black:
+        // stored as (14,21,41,128); GPU outputs (14,21,41,255).
+        // Without premultiplication: stored as (29,43,83,128); GPU outputs full
+        // DarkBlue intensity → wrong (50% whiter, not 50% darker).
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 8, sheetH: 8, fillColor: DarkBlue);
+        var pixels = RenderToTarget(8, 8, Black, gm =>
+        {
+            gm.Palt(DarkBlue, 128);
+            gm.Sspr(0, 0, 8, 8, 0, 0, 8, 8);
+        }, pm: pm, stm: stm);
+
+        pixels[0].R.Should().BeLessThan(DarkBlue.R);
+        pixels[0].G.Should().BeLessThan(DarkBlue.G);
+        pixels[0].B.Should().BeLessThan(DarkBlue.B);
+        pixels[0].R.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void Sspr_RendersOpaqueAgain_AfterPalt_FollowingPaltAll()
+    {
+        // PaltAll(0) makes everything transparent; Palt() resets transparency to
+        // default (all opaque except black). DarkBlue should render at full intensity.
+        var (stm, pm, _) = BuildSpriteSetup(sheetW: 8, sheetH: 8, fillColor: DarkBlue);
+        var pixels = RenderToTarget(8, 8, DarkGreen, gm =>
+        {
+            gm.PaltAll(0);
+            gm.Palt();
+            gm.Sspr(0, 0, 8, 8, 0, 0, 8, 8);
+        }, pm: pm, stm: stm);
+
+        pixels[0].Should().Be(DarkBlue);
     }
 
     // -------------------------------------------------------------------------

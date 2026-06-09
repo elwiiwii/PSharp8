@@ -28,30 +28,11 @@ internal class PaletteManager
         return color;
     }
 
-//    public void SetPalette(int index, Color value)
-//    {
-//        if (index < 0 || index >= _paletteMap.Count)
-//            throw new ArgumentOutOfRangeException(nameof(index), "Color index must be in valid palette range");
-//
-//        Color key = _paletteMap.ElementAt(index).Key;
-//        SetPalette(key, value);
-//    }
-
     internal void SetPalette(Color key, Color value)
     {
         _paletteMap[key] = value;
         _paletteVersion++;
     }
-
-//    public void SetTransparency(int index, int opacity)
-//    {
-//        if (index < 0 || index >= _paletteMap.Count)
-//            throw new ArgumentOutOfRangeException(nameof(index), "Color index must be in valid palette range");
-//
-//        Color key = _paletteMap.ElementAt(index).Key;
-//
-//        SetTransparency(key, opacity);
-//    }
 
     internal void SetTransparency(Color key, int opacity)
     {
@@ -60,6 +41,25 @@ internal class PaletteManager
 
         existing.A = (byte)Math.Clamp(opacity, 0, 255);
         _paletteMap[key] = existing;
+        _paletteVersion++;
+    }
+
+    internal void SetAllPalette(Color value)
+    {
+        foreach (var key in _paletteMap.Keys.ToList())
+            _paletteMap[key] = value;
+        _paletteVersion++;
+    }
+
+    internal void SetAllTransparency(int opacity)
+    {
+        byte a = (byte)Math.Clamp(opacity, 0, 255);
+        foreach (Color key in _paletteMap.Keys.ToList())
+        {
+            Color c = _paletteMap[key];
+            c.A = a;
+            _paletteMap[key] = c;
+        }
         _paletteVersion++;
     }
 

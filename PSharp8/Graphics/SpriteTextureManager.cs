@@ -5,7 +5,7 @@ namespace PSharp8.Graphics;
 
 internal class SpriteTextureManager : IDisposable
 {
-    private const int SPRITE_SIZE = 8;
+    private const int SpriteSize = 8;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly PaletteManager _paletteManager;
     private readonly SpriteMapData _data;
@@ -37,7 +37,7 @@ internal class SpriteTextureManager : IDisposable
             Color[] spritesheetData = _data.SpritesheetData;
             Color[] applied = new Color[spritesheetData.Length];
             for (int i = 0; i < spritesheetData.Length; i++)
-                applied[i] = _paletteManager.PaletteMap.TryGetValue(spritesheetData[i], out Color mapped) ? mapped : spritesheetData[i];
+                applied[i] = Premultiply(_paletteManager.PaletteMap.TryGetValue(spritesheetData[i], out Color mapped) ? mapped : spritesheetData[i]);
             _cachedSpritesheetTexture.SetData(applied);
             _cachedSpriteVersion = _data.SpritesheetVersion;
             _cachedPaletteVersion = _paletteManager.PaletteVersion;
@@ -48,8 +48,8 @@ internal class SpriteTextureManager : IDisposable
     internal Texture2D GetMapRegionTexture(int mapX, int mapY, int mapW, int mapH, int flags = 0)
     {
         var key = (mapX, mapY, mapW, mapH, flags);
-        int texW = mapW * SPRITE_SIZE;
-        int texH = mapH * SPRITE_SIZE;
+        int texW = mapW * SpriteSize;
+        int texH = mapH * SpriteSize;
         int spritesPerRow = _data.SpritesPerRow;
         int spriteSheetWidth = _data.SpriteSheetWidth;
         Color[] spritesheetData = _data.SpritesheetData;
@@ -69,20 +69,20 @@ internal class SpriteTextureManager : IDisposable
             {
                 int spriteIndex = _data.GetMapTile(mapX + cx, mapY + cy);
                 bool drawSprite = flags == 0 || (_data.GetFlag(spriteIndex) & flags) != 0;
-                int spriteOriginX = (spriteIndex % spritesPerRow) * SPRITE_SIZE;
-                int spriteOriginY = (spriteIndex / spritesPerRow) * SPRITE_SIZE;
-                for (int py = 0; py < SPRITE_SIZE; py++)
+                int spriteOriginX = (spriteIndex % spritesPerRow) * SpriteSize;
+                int spriteOriginY = (spriteIndex / spritesPerRow) * SpriteSize;
+                for (int py = 0; py < SpriteSize; py++)
                 {
-                    for (int px = 0; px < SPRITE_SIZE; px++)
+                    for (int px = 0; px < SpriteSize; px++)
                     {
-                        int destIdx = (cx * SPRITE_SIZE + px) + (cy * SPRITE_SIZE + py) * texW;
+                        int destIdx = (cx * SpriteSize + px) + (cy * SpriteSize + py) * texW;
                         if (!drawSprite)
                         {
                             pixels[destIdx] = Color.Transparent;
                             continue;
                         }
                         Color src = spritesheetData[(spriteOriginX + px) + (spriteOriginY + py) * spriteSheetWidth];
-                        pixels[destIdx] = _paletteManager.PaletteMap.TryGetValue(src, out Color mapped) ? mapped : src;
+                        pixels[destIdx] = Premultiply(_paletteManager.PaletteMap.GetValueOrDefault(src, src));
                     }
                 }
             }
@@ -106,13 +106,13 @@ internal class SpriteTextureManager : IDisposable
 
     internal Texture2D GetSpriteTexture(int index, int w = 1, int h = 1)
     {
-        int texW = w * SPRITE_SIZE;
-        int texH = h * SPRITE_SIZE;
+        int texW = w * SpriteSize;
+        int texH = h * SpriteSize;
         int spritesPerRow = _data.SpritesPerRow;
         int sheetWidth = _data.SpriteSheetWidth;
         Color[] sheet = _data.SpritesheetData;
-        int originX = (index % spritesPerRow) * SPRITE_SIZE;
-        int originY = (index / spritesPerRow) * SPRITE_SIZE;
+        int originX = (index % spritesPerRow) * SpriteSize;
+        int originY = (index / spritesPerRow) * SpriteSize;
 
         Color[] pixels = new Color[texW * texH];
         for (int row = 0; row < texH; row++)
@@ -124,7 +124,14 @@ internal class SpriteTextureManager : IDisposable
 
     internal Texture2D GetScaledRegionTexture(int sx, int sy, int sw, int sh, int dw, int dh)
     {
-        int sheetWidth = _data.SpriteSheetWidth;
+        int sheetWidth  = _data.SpriteSheetWidth;
+        int sheetHeight = _data.SpriteSheetHeight;
+
+        if (sx < 0 || sy < 0 || sx + sw > sheetWidth || sy + sh > sheetHeight)
+            throw new ArgumentOutOfRangeException(
+                paramName: null,
+                message: $"Source rect ({sx},{sy})+({sw},{sh}) exceeds spritesheet bounds ({sheetWidth}x{sheetHeight}).");
+
         Color[] sheet = _data.SpritesheetData;
 
         Color[] scaled = new Color[dw * dh];
@@ -152,7 +159,7 @@ internal class SpriteTextureManager : IDisposable
         var pm = _paletteManager.PaletteMap;
         Color[] applied = new Color[pixels.Length];
         for (int i = 0; i < pixels.Length; i++)
-            applied[i] = pm.TryGetValue(pixels[i], out Color mapped) ? mapped : pixels[i];
+            applied[i] = Premultiply(pm.TryGetValue(pixels[i], out Color mapped) ? mapped : pixels[i]);
 
         Texture2D tex = new Texture2D(_graphicsDevice, width, height);
         tex.SetData(applied);
@@ -161,6 +168,16 @@ internal class SpriteTextureManager : IDisposable
     }
 
     internal void Tick() => _spriteCache.Tick();
+
+    // Converts a straight-alpha Color to premultiplied-alpha form required by
+    // BlendState.AlphaBlend. Must be applied to every pixel before Texture2D.SetData.
+    private static Color Premultiply(Color c)
+    {
+        if (c.A == 255) return c;
+        if (c.A == 0) return Color.Transparent;
+        float a = c.A / 255f;
+        return new Color((byte)(c.R * a), (byte)(c.G * a), (byte)(c.B * a), c.A);
+    }
 
     public void Dispose()
     {

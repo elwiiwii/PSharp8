@@ -59,14 +59,14 @@ internal class GraphicsManager
 
         IterateMidpointArc(radius, (dx, dy) =>
         {
-            DrawScaledPixel(centerX + dx, centerY + dy, mapped, 1, 1);
-            DrawScaledPixel(centerX + dy, centerY + dx, mapped, 1, 1);
-            DrawScaledPixel(centerX - dy, centerY + dx, mapped, 1, 1);
-            DrawScaledPixel(centerX - dx, centerY + dy, mapped, 1, 1);
-            DrawScaledPixel(centerX - dx, centerY - dy, mapped, 1, 1);
-            DrawScaledPixel(centerX - dy, centerY - dx, mapped, 1, 1);
-            DrawScaledPixel(centerX + dy, centerY - dx, mapped, 1, 1);
-            DrawScaledPixel(centerX + dx, centerY - dy, mapped, 1, 1);
+            DrawScaledPixel(centerX + dx, centerY + dy, mapped);
+            DrawScaledPixel(centerX + dy, centerY + dx, mapped);
+            DrawScaledPixel(centerX - dy, centerY + dx, mapped);
+            DrawScaledPixel(centerX - dx, centerY + dy, mapped);
+            DrawScaledPixel(centerX - dx, centerY - dy, mapped);
+            DrawScaledPixel(centerX - dy, centerY - dx, mapped);
+            DrawScaledPixel(centerX + dy, centerY - dx, mapped);
+            DrawScaledPixel(centerX + dx, centerY - dy, mapped);
         });
     }
 
@@ -84,10 +84,10 @@ internal class GraphicsManager
 
         IterateMidpointArc(radius, (dx, dy) =>
         {
-            DrawScaledPixel(centerX - dx, centerY + dy, mapped, 2 * dx + 1, 1);
-            DrawScaledPixel(centerX - dx, centerY - dy, mapped, 2 * dx + 1, 1);
-            DrawScaledPixel(centerX - dy, centerY + dx, mapped, 2 * dy + 1, 1);
-            DrawScaledPixel(centerX - dy, centerY - dx, mapped, 2 * dy + 1, 1);
+            DrawScaledPixel(centerX - dx, centerY + dy, mapped, 2 * dx + 1);
+            DrawScaledPixel(centerX - dx, centerY - dy, mapped, 2 * dx + 1);
+            DrawScaledPixel(centerX - dy, centerY + dx, mapped, 2 * dy + 1);
+            DrawScaledPixel(centerX - dy, centerY - dx, mapped, 2 * dy + 1);
         });
     }
 
@@ -119,7 +119,7 @@ internal class GraphicsManager
 
         for (;;)
         {
-            DrawScaledPixel(x, y, mapped, 1, 1);
+            DrawScaledPixel(x, y, mapped);
 
             if (horiz)
             {
@@ -148,7 +148,7 @@ internal class GraphicsManager
 
         var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
-        DrawScaledPixel(x, y, mapped, 1, 1);
+        DrawScaledPixel(x, y, mapped);
     }
 
     /// <summary>
@@ -163,10 +163,10 @@ internal class GraphicsManager
 
         var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
-        DrawScaledPixel(xLeft, yTop, mapped, width, 1);
-        DrawScaledPixel(xLeft, yTop + height - 1, mapped, width, 1);
-        DrawScaledPixel(xLeft, yTop, mapped, 1, height);
-        DrawScaledPixel(xLeft + width - 1, yTop, mapped, 1, height);
+        DrawScaledPixel(xLeft, yTop, mapped, width);
+        DrawScaledPixel(xLeft, yTop + height - 1, mapped, width);
+        DrawScaledPixel(xLeft, yTop, mapped, scaleY: height);
+        DrawScaledPixel(xLeft + width - 1, yTop, mapped, scaleY: height);
     }
 
     /// <summary>
@@ -203,13 +203,13 @@ internal class GraphicsManager
         int straightEdgeHeight = height - 2 * cornerRadius;
         if (straightEdgeWidth > 0)
         {
-            DrawScaledPixel(x + cornerRadius, y,                mapped, straightEdgeWidth, 1);  // Top
-            DrawScaledPixel(x + cornerRadius, y + height - 1,   mapped, straightEdgeWidth, 1);  // Bottom
+            DrawScaledPixel(x + cornerRadius, y,                mapped, straightEdgeWidth);  // Top
+            DrawScaledPixel(x + cornerRadius, y + height - 1,   mapped, straightEdgeWidth);  // Bottom
         }
         if (straightEdgeHeight > 0)
         {
-            DrawScaledPixel(x,             y + cornerRadius, mapped, 1, straightEdgeHeight);  // Left
-            DrawScaledPixel(x + width - 1, y + cornerRadius, mapped, 1, straightEdgeHeight);  // Right
+            DrawScaledPixel(x,             y + cornerRadius, mapped, scaleY: straightEdgeHeight);  // Left
+            DrawScaledPixel(x + width - 1, y + cornerRadius, mapped, scaleY: straightEdgeHeight);  // Right
         }
 
         // Corner arc centers (one quadrant per corner via midpoint algorithm)
@@ -261,18 +261,18 @@ internal class GraphicsManager
             // Wide scanline: vertical offset dy, horizontal span covers 2*dx+1 cells
             int wideLeft  = leftArcCenterX - dx;
             int wideWidth = rightArcCenterX + dx - wideLeft + 1; // = width - 2*cornerRadius + 2*dx
-            DrawScaledPixel(wideLeft, topArcCenterY    - dy, mapped, wideWidth, 1);  // Top band
+            DrawScaledPixel(wideLeft, topArcCenterY    - dy, mapped, wideWidth);  // Top band
             if (bottomArcCenterY + dy != topArcCenterY - dy)
-                DrawScaledPixel(wideLeft, bottomArcCenterY + dy, mapped, wideWidth, 1);  // Bottom band
+                DrawScaledPixel(wideLeft, bottomArcCenterY + dy, mapped, wideWidth);  // Bottom band
 
             // Narrow scanline: vertical offset dx, horizontal span covers 2*dy+1 cells (other octant)
             if (dx != dy)
             {
                 int narrowLeft  = leftArcCenterX - dy;
                 int narrowWidth = rightArcCenterX + dy - narrowLeft + 1; // = width - 2*cornerRadius + 2*dy
-                DrawScaledPixel(narrowLeft, topArcCenterY    - dx, mapped, narrowWidth, 1);  // Top band
+                DrawScaledPixel(narrowLeft, topArcCenterY    - dx, mapped, narrowWidth);  // Top band
                 if (bottomArcCenterY + dx != topArcCenterY - dx)
-                    DrawScaledPixel(narrowLeft, bottomArcCenterY + dx, mapped, narrowWidth, 1);  // Bottom band
+                    DrawScaledPixel(narrowLeft, bottomArcCenterY + dx, mapped, narrowWidth);  // Bottom band
             }
         });
     }
@@ -294,6 +294,14 @@ internal class GraphicsManager
     }
 
     /// <summary>
+    /// https://pico-8.fandom.com/wiki/Pal
+    /// </summary>
+    internal void PalAll(Color value)
+    {
+        _paletteManager.SetAllPalette(value);
+    }
+
+    /// <summary>
     /// https://pico-8.fandom.com/wiki/Palt
     /// </summary>
     internal void Palt()
@@ -304,6 +312,14 @@ internal class GraphicsManager
     internal void Palt(Color key, int opacity)
     {
         _paletteManager.SetTransparency(key, opacity);
+    }
+
+    /// <summary>
+    /// https://pico-8.fandom.com/wiki/Palt
+    /// </summary>
+    internal void PaltAll(int opacity)
+    {
+        _paletteManager.SetAllTransparency(opacity);
     }
 
     #endregion
