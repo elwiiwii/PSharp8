@@ -79,6 +79,14 @@ public static class Pico8
     public static bool Btnp(int button, int player = 0)
         => Orch.InputManager.Btnp(button, player);
 
+    /// <summary>
+    /// Returns the current mouse position in scene (game-pixel) coordinates,
+    /// accounting for integer scaling and letterboxing.
+    /// Returns (-1, -1) before the first draw frame.
+    /// </summary>
+    public static (float X, float Y) MouseScenePosition()
+        => Orch.GetMouseScenePosition();
+
     #endregion
 
     #region GRAPHICS API

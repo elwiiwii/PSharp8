@@ -33,6 +33,10 @@ public class GameOrchestrator : IDisposable
     private SpriteMapData? _currentSmData;
     private bool _isDrawing;
 
+    private int _presentScale;
+    private int _presentOffsetX;
+    private int _presentOffsetY;
+
     public GameOrchestrator(
         string musicDirectory,
         string sfxDirectory,
@@ -267,6 +271,10 @@ public class GameOrchestrator : IDisposable
         int offsetX = (windowW - scaledW) / 2;
         int offsetY = (windowH - scaledH) / 2;
 
+        _presentScale = scale;
+        _presentOffsetX = offsetX;
+        _presentOffsetY = offsetY;
+
         _graphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque,
             SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
@@ -274,6 +282,27 @@ public class GameOrchestrator : IDisposable
             new Rectangle(offsetX, offsetY, scaledW, scaledH),
             Color.White);
         _spriteBatch.End();
+    }
+
+    /// <summary>
+    /// Converts a raw window mouse coordinate to a scene (game-pixel) coordinate
+    /// using the scale and letterbox offsets computed during the last draw.
+    /// Returns (-1, -1) before the first draw frame.
+    /// </summary>
+    public (float X, float Y) GetMouseScenePosition()
+    {
+        var state = Microsoft.Xna.Framework.Input.Mouse.GetState();
+        return ScenePositionFromPresentation(state.X, state.Y, _presentScale, _presentOffsetX, _presentOffsetY);
+    }
+
+    /// <summary>
+    /// Pure inverse-transform from window pixel to scene pixel.
+    /// </summary>
+    internal static (float X, float Y) ScenePositionFromPresentation(
+        int mouseX, int mouseY, int scale, int offsetX, int offsetY)
+    {
+        if (scale <= 0) return (-1f, -1f);
+        return ((mouseX - offsetX) / (float)scale, (mouseY - offsetY) / (float)scale);
     }
 
     public void ApplyInputSettings(InputBindings bindings, BtnpConfig? btnpConfig = null)
