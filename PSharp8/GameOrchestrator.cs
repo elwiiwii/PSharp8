@@ -29,11 +29,12 @@ public class GameOrchestrator : IDisposable
     private readonly Texture2D _pixel;
     private readonly TextureCache _textureCache;
     private RenderTarget2D _gameRenderTarget;
+    private RenderTarget2D? _secondaryRenderTarget;
     private readonly Dictionary<IScene, SceneAssets> _sceneAssets = new();
     private SpriteMapData? _currentSmData;
     private bool _isDrawing;
 
-    private int _presentScale;
+    private float _presentScale;
     private int _presentOffsetX;
     private int _presentOffsetY;
 
@@ -99,8 +100,11 @@ public class GameOrchestrator : IDisposable
             },
             onSceneRemoved: RemoveSceneAssets);
 
-        var (rtW, rtH) = _sceneManager.TopResolution;
-        _gameRenderTarget = CreateGameRenderTarget(rtW, rtH);
+        var (resW, resH) = _sceneManager.TopScaleMode == ScaleMode.HighDef
+            ? (_graphicsDevice.PresentationParameters.BackBufferWidth,
+               _graphicsDevice.PresentationParameters.BackBufferHeight)
+            : _sceneManager.TopResolution;
+        _gameRenderTarget = CreateGameRenderTarget(resW, resH);
 
         _mathManager = new MathManager();
         _memoryManager = null; // TODO
@@ -233,7 +237,18 @@ public class GameOrchestrator : IDisposable
 
     public void Draw(TimeSpan elapsed)
     {
-        var (resW, resH) = _sceneManager.TopResolution;
+        int resW, resH;
+        if (_sceneManager.TopScaleMode == ScaleMode.HighDef)
+        {
+            var pp = _graphicsDevice.PresentationParameters;
+            resW = pp.BackBufferWidth;
+            resH = pp.BackBufferHeight;
+        }
+        else
+        {
+            (resW, resH) = _sceneManager.TopResolution;
+        }
+
         if (_gameRenderTarget.Width != resW || _gameRenderTarget.Height != resH)
         {
             _gameRenderTarget.Dispose();
@@ -257,6 +272,22 @@ public class GameOrchestrator : IDisposable
         => new RenderTarget2D(_graphicsDevice, w, h, false,
             SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
 
+    /// <summary>
+    /// Returns a secondary render target of the requested size,
+    /// creating or recreating it as needed. The lifetime is tied to this orchestrator.
+    /// </summary>
+    public RenderTarget2D AcquireSecondaryRenderTarget(int w, int h)
+    {
+        if (_secondaryRenderTarget is null ||
+            _secondaryRenderTarget.Width != w ||
+            _secondaryRenderTarget.Height != h)
+        {
+            _secondaryRenderTarget?.Dispose();
+            _secondaryRenderTarget = CreateGameRenderTarget(w, h);
+        }
+        return _secondaryRenderTarget;
+    }
+
     private void PresentGameToScreen()
     {
         var pp = _graphicsDevice.PresentationParameters;
@@ -265,22 +296,67 @@ public class GameOrchestrator : IDisposable
         int rtW = _gameRenderTarget.Width;
         int rtH = _gameRenderTarget.Height;
 
-        int scale = Math.Max(1, Math.Min(windowW / rtW, windowH / rtH));
-        int scaledW = rtW * scale;
-        int scaledH = rtH * scale;
-        int offsetX = (windowW - scaledW) / 2;
-        int offsetY = (windowH - scaledH) / 2;
+        SamplerState sampler;
+        Rectangle destRect;
+        float scale;
+
+        switch (_sceneManager.TopScaleMode)
+        {
+            case ScaleMode.IntegerMultiple:
+            {
+                int intScale = Math.Max(1, Math.Min(windowW / rtW, windowH / rtH));
+                scale = intScale;
+                int scaledW = rtW * intScale;
+                int scaledH = rtH * intScale;
+                int offsetX = (windowW - scaledW) / 2;
+                int offsetY = (windowH - scaledH) / 2;
+                _presentOffsetX = offsetX;
+                _presentOffsetY = offsetY;
+                destRect = new Rectangle(offsetX, offsetY, scaledW, scaledH);
+                sampler = SamplerState.PointClamp;
+                break;
+            }
+            case ScaleMode.ClosestFit:
+            {
+                float floatScale = Math.Min((float)windowW / rtW, (float)windowH / rtH);
+                scale = floatScale;
+                int scaledW = (int)(rtW * floatScale);
+                int scaledH = (int)(rtH * floatScale);
+                int offsetX = Math.Max(0, (windowW - scaledW) / 2);
+                int offsetY = Math.Max(0, (windowH - scaledH) / 2);
+                _presentOffsetX = offsetX;
+                _presentOffsetY = offsetY;
+                destRect = new Rectangle(offsetX, offsetY, scaledW, scaledH);
+                sampler = SamplerState.LinearClamp;
+                break;
+            }
+            case ScaleMode.Stretch:
+            {
+                scale = (float)windowW / rtW;
+                _presentOffsetX = 0;
+                _presentOffsetY = 0;
+                destRect = new Rectangle(0, 0, windowW, windowH);
+                sampler = SamplerState.LinearClamp;
+                break;
+            }
+            case ScaleMode.HighDef:
+            default:
+            {
+                scale = 1f;
+                _presentOffsetX = 0;
+                _presentOffsetY = 0;
+                destRect = new Rectangle(0, 0, rtW, rtH);
+                sampler = SamplerState.PointClamp;
+                break;
+            }
+        }
 
         _presentScale = scale;
-        _presentOffsetX = offsetX;
-        _presentOffsetY = offsetY;
 
         _graphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque,
-            SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-        _spriteBatch.Draw(_gameRenderTarget,
-            new Rectangle(offsetX, offsetY, scaledW, scaledH),
-            Color.White);
+            sampler, DepthStencilState.None, RasterizerState.CullNone);
+        _spriteBatch.Draw(_gameRenderTarget, destRect, Color.White);
         _spriteBatch.End();
     }
 
@@ -299,10 +375,10 @@ public class GameOrchestrator : IDisposable
     /// Pure inverse-transform from window pixel to scene pixel.
     /// </summary>
     internal static (float X, float Y) ScenePositionFromPresentation(
-        int mouseX, int mouseY, int scale, int offsetX, int offsetY)
+        int mouseX, int mouseY, float scale, int offsetX, int offsetY)
     {
         if (scale <= 0) return (-1f, -1f);
-        return ((mouseX - offsetX) / (float)scale, (mouseY - offsetY) / (float)scale);
+        return ((mouseX - offsetX) / scale, (mouseY - offsetY) / scale);
     }
 
     public void ApplyInputSettings(InputBindings bindings, BtnpConfig? btnpConfig = null)
@@ -349,6 +425,7 @@ public class GameOrchestrator : IDisposable
         _spriteBatch.Dispose();
         _textureCache.Dispose();
         _audioManager.Dispose();
+        _secondaryRenderTarget?.Dispose();
         _gameRenderTarget.Dispose();
     }
 

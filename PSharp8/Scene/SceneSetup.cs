@@ -9,6 +9,8 @@ internal class SceneSetup : ISceneSetup
     private (int Width, int Height) _pendingResolution = (128, 128);
     private bool _hasPendingResolution;
 
+    public ScaleMode ScaleMode { get; set; } = ScaleMode.IntegerMultiple;
+
     public (int Width, int Height) Resolution
     {
         get => _pendingResolution;

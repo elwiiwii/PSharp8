@@ -39,25 +39,29 @@ public class LowLevelDrawingTests(FnaFixture fixture) : GraphicsTestBase(fixture
     }
 
     [Fact]
-    public void DrawScaledPixel_ClampsWidth_ToOnePixel_WhenScaleXIsZero()
+    public void DrawScaledPixel_DrawsNothingVisible_WhenScaleXIsZero()
     {
-        // scaleX = 0 → Math.Max(1, (int)0) = 1; only the single column at x is painted
+        // Float path: Math.Max(0.001f, 0f) → 0.001px wide — no pixel center falls
+        // inside the rectangle, so nothing is painted.
+        // Old Rectangle path: Math.Max(1,(int)0) = 1 → would have painted (5,5).
         var pixels = RenderToTarget(20, 20, Black, gm =>
             gm.DrawScaledPixel(5, 5, Red, scaleX: 0, scaleY: 1));
 
-        pixels[5 * 20 + 5].Should().Be(Red);  // drawn
-        pixels[5 * 20 + 6].Should().Be(Black); // column to the right — not painted
+        pixels[5 * 20 + 5].Should().Be(Black); // nothing painted
+        pixels[5 * 20 + 6].Should().Be(Black); // column to the right — also not painted
     }
 
     [Fact]
-    public void DrawScaledPixel_ClampsHeight_ToOnePixel_WhenScaleYIsZero()
+    public void DrawScaledPixel_DrawsNothingVisible_WhenScaleYIsZero()
     {
-        // scaleY = 0 → Math.Max(1, (int)0) = 1; only the single row at y is painted
+        // Float path: Math.Max(0.001f, 0f) → 0.001px tall — no pixel center falls
+        // inside the rectangle, so nothing is painted.
+        // Old Rectangle path: Math.Max(1,(int)0) = 1 → would have painted (5,5).
         var pixels = RenderToTarget(20, 20, Black, gm =>
             gm.DrawScaledPixel(5, 5, Red, scaleX: 1, scaleY: 0));
 
-        pixels[5 * 20 + 5].Should().Be(Red);  // drawn
-        pixels[6 * 20 + 5].Should().Be(Black); // row below — not painted
+        pixels[5 * 20 + 5].Should().Be(Black); // nothing painted
+        pixels[6 * 20 + 5].Should().Be(Black); // row below — also not painted
     }
 
     // --- Viewport scaling (handled by GameOrchestrator, not GraphicsManager) ---
@@ -89,6 +93,54 @@ public class LowLevelDrawingTests(FnaFixture fixture) : GraphicsTestBase(fixture
         pixels[1 * 400 + 0].Should().Be(Red);    // bottom-left of 2-tall block
         pixels[0 * 400 + 3].Should().Be(Black);  // one pixel past 3-wide block
         pixels[2 * 400 + 0].Should().Be(Black);  // one row past 2-tall block
+    }
+
+    // -------------------------------------------------------------------------
+    #endregion
+
+    // -------------------------------------------------------------------------
+    #region DrawScaledPixel — sub-pixel and fractional scale
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void DrawScaledPixel_FloorsPosition_WhenXIsPointFive()
+    {
+        // Float path: Vector2(0.5, 0) with scale=1 → rectangle [0.5, 1.5) × [0, 1).
+        // Pixel (0,0) center at (0.5, 0.5): left boundary inclusive → painted.
+        // Pixel (1,0) center at (1.5, 0.5): outside right boundary → not painted.
+        // GPU uses floor-based rasterization, same visible result as old (int)0.5 = 0.
+        var pixels = RenderToTarget(20, 20, Black, gm =>
+            gm.DrawScaledPixel(0.5, 0, Red, scaleX: 1, scaleY: 1));
+
+        pixels[0 * 20 + 0].Should().Be(Red);   // pixel (0,0) — painted
+        pixels[0 * 20 + 1].Should().Be(Black); // pixel (1,0) — not painted
+    }
+
+    [Fact]
+    public void DrawScaledPixel_PaintsHalfWidthBlock_WhenScaleXIsPointFive()
+    {
+        // NEW behaviour (Vector2 path): scaleX=0.5 draws a half-pixel-wide
+        // rectangle — with PointClamp pixel (0,0) should not be fully red.
+        // CURRENT behaviour (Rectangle path): Math.Max(1,(int)0.5)=1 → full Red
+        // at (0,0).
+        var pixels = RenderToTarget(20, 20, Black, gm =>
+            gm.DrawScaledPixel(0, 0, Red, scaleX: 0.5, scaleY: 1));
+
+        pixels[0 * 20 + 0].R.Should().BeLessThan(Red.R); // (0,0) not fully red
+    }
+
+    [Fact]
+    public void DrawScaledPixel_FloorsPosition_WhenXIsOnePointFive()
+    {
+        // Float path: Vector2(1.5, 0) with scale=1 → rectangle [1.5, 2.5) × [0, 1).
+        // Pixel (1,0) center at (1.5, 0.5): left boundary inclusive → painted.
+        // Pixel (2,0) center at (2.5, 0.5): outside right boundary → not painted.
+        // GPU uses floor-based rasterization, same visible result as old (int)1.5 = 1.
+        var pixels = RenderToTarget(20, 20, Black, gm =>
+            gm.DrawScaledPixel(1.5, 0, Red, scaleX: 1, scaleY: 1));
+
+        pixels[0 * 20 + 1].Should().Be(Red);   // pixel (1,0) — painted
+        pixels[0 * 20 + 2].Should().Be(Black); // pixel (2,0) — not painted
     }
 
     // -------------------------------------------------------------------------

@@ -428,13 +428,14 @@ internal class GraphicsManager
 
         _batch.Draw(
             texture,
-            new Rectangle(x, y, texture.Width, texture.Height),
-            null,
-            Color.White,
-            0f,
-            Vector2.Zero,
-            effects,
-            0f);
+            position: new Vector2(x, y),
+            sourceRectangle: null,
+            color: Color.White,
+            rotation: 0f,
+            origin: Vector2.Zero,
+            scale: Vector2.One,
+            effects: effects,
+            layerDepth: 0f);
     }
 
     #endregion
@@ -469,13 +470,16 @@ internal class GraphicsManager
     internal void DrawScaledPixel(double x, double y, Color color, double scaleX = 1,
             double scaleY = 1, bool flipX = false, bool flipY = false)
     {
-        _batch.Draw(_pixel,
-            new Rectangle(
-                (int)x,
-                (int)y,
-                Math.Max(1, (int)scaleX),
-                Math.Max(1, (int)scaleY)),
-            color);
+        _batch.Draw(
+            _pixel,
+            position: new Vector2((float)x, (float)y),
+            sourceRectangle: new Rectangle(0, 0, 1, 1),
+            color: color,
+            rotation: 0f,
+            origin: Vector2.Zero,
+            scale: new Vector2(Math.Max(0.001f, (float)scaleX), Math.Max(0.001f, (float)scaleY)),
+            effects: SpriteEffects.None,
+            layerDepth: 0f);
     }
 
     private static void IterateMidpointArc(int radius, Action<int, int> onStep)

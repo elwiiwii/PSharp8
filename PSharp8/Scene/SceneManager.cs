@@ -147,4 +147,7 @@ internal class SceneManager
 
     internal (int Width, int Height) TopResolution
         => _stack.Count > 0 ? _stack[^1].Setup.ActiveResolution : (128, 128);
+
+    internal ScaleMode TopScaleMode
+        => _stack.Count > 0 ? _stack[^1].Setup.ScaleMode : ScaleMode.IntegerMultiple;
 }
