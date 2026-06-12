@@ -1,5 +1,6 @@
 using FixMath;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 
 namespace PSharp8;
 
@@ -79,6 +80,9 @@ public static class Pico8
     public static bool Btnp(int button, int player = 0)
         => Orch.InputManager.Btnp(button, player);
 
+    public static MouseState MouseState()
+        => Orch.GetMouseState();
+    
     /// <summary>
     /// Returns the current mouse position in scene (game-pixel) coordinates,
     /// accounting for integer scaling and letterboxing.
