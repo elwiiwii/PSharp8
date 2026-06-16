@@ -14,4 +14,12 @@ public interface IInputManager
     /// until they are released and pressed again. Called on scene transitions.
     /// </summary>
     void ResetInputStates();
+
+    /// <summary>
+    /// Clears latched pressed-this-frame state and snapshots the currently-held
+    /// button state as the consumption baseline for edge detection.
+    /// Called by <see cref="Scene.SceneManager"/> after each update callback
+    /// fires, so that <c>Btnp()</c> returns <c>true</c> at most once per press.
+    /// </summary>
+    void ConsumePressedFlags();
 }

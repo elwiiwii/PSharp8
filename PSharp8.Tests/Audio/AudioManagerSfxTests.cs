@@ -149,7 +149,7 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
 
         sut.Sfx(11);
 
-        sut._sfxInstances.Should().ContainSingle()
+        sut.SfxInstances.Should().ContainSingle()
             .Which.State.Should().Be(SoundState.Playing);
     }
 
@@ -172,8 +172,8 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
         sut.Sfx(11);
         sut.Sfx(12);
 
-        sut._sfxInstances.Should().HaveCount(2);
-        sut._sfxInstances.Should().OnlyContain(i => i.State == SoundState.Playing);
+        sut.SfxInstances.Should().HaveCount(2);
+        sut.SfxInstances.Should().OnlyContain(i => i.State == SoundState.Playing);
     }
 
     [Fact]
@@ -201,8 +201,8 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
         sut.Sfx(11);
 
         // Both instances should still be tracked and playing
-        sut._sfxInstances.Should().HaveCount(2);
-        sut._sfxInstances.Should().OnlyContain(i => i.State == SoundState.Playing);
+        sut.SfxInstances.Should().HaveCount(2);
+        sut.SfxInstances.Should().OnlyContain(i => i.State == SoundState.Playing);
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
         sut.Sfx(12);
 
         // Both SFX should be tracked concurrently
-        sut._sfxInstances.Should().HaveCount(2);
+        sut.SfxInstances.Should().HaveCount(2);
     }
 
     [Fact]
@@ -239,13 +239,13 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
         sut.SetActiveSfxPack("original");
 
         sut.Sfx(11);
-        var instance = sut._sfxInstances[0];
+        var instance = sut.SfxInstances[0];
         instance.Stop();
 
         sut.CleanUpFinishedSfx();
 
         instance.IsDisposed.Should().BeTrue();
-        sut._sfxInstances.Should().BeEmpty();
+        sut.SfxInstances.Should().BeEmpty();
     }
 
     // -------------------------------------------------------------------------

@@ -159,10 +159,14 @@ public class InputManagerTests
     [Fact]
     public void Btnp_ReturnsFalse_OnSecondFrame_WhileHeld_BeforeInitialRepeat()
     {
+        // Frame 1: not-held → held = fresh press (Btnp true)
+        // Consume the press (simulating what SceneManager does after a callback)
+        // Frame 2: held → held = no fresh press, no repeat yet (Btnp false)
         var config = new BtnpConfig(InitialRepeatMs: 100.0, SubsequentRepeatMs: 50.0);
         var mock = ProviderWith(PicoButton.Left);
         var sut = CreateSut(mock.Object, config);
         sut.Update(TimeSpan.FromMilliseconds(16));  // fresh press fires
+        sut.ConsumePressedFlags();                  // consume — clears latched press
         sut.Update(TimeSpan.FromMilliseconds(50));  // 50ms held < 100ms initial repeat
 
         sut.Btnp(PicoButton.Left, 0).Should().BeFalse();
@@ -175,6 +179,7 @@ public class InputManagerTests
         var mock = ProviderWith(PicoButton.Left);
         var sut = CreateSut(mock.Object, config);
         sut.Update(TimeSpan.FromMilliseconds(16));   // fresh press
+        sut.ConsumePressedFlags();                    // consume — Btnp goes through auto-repeat path
         sut.Update(TimeSpan.FromMilliseconds(200));  // 200ms >= 100ms → repeat fires
 
         sut.Btnp(PicoButton.Left, 0).Should().BeTrue();
@@ -187,6 +192,7 @@ public class InputManagerTests
         var mock = ProviderWith(PicoButton.Left);
         var sut = CreateSut(mock.Object, config);
         sut.Update(TimeSpan.FromMilliseconds(16));   // fresh press
+        sut.ConsumePressedFlags();                    // consume
         sut.Update(TimeSpan.FromMilliseconds(200));  // initial repeat fires
         sut.Update(TimeSpan.FromMilliseconds(100));  // 100ms >= 50ms → subsequent repeat
 
@@ -201,6 +207,7 @@ public class InputManagerTests
         var mock = ProviderWith(PicoButton.Pause);
         var sut = CreateSut(mock.Object, config);
         sut.Update(TimeSpan.FromMilliseconds(16));   // first frame fires
+        sut.ConsumePressedFlags();                    // consume
         sut.Update(TimeSpan.FromMilliseconds(200));  // held for 200ms > InitialRepeatMs
 
         sut.Btnp(PicoButton.Pause, 0).Should().BeFalse();
@@ -215,9 +222,88 @@ public class InputManagerTests
         var mock = ProviderWith(PicoButton.Left);
         var sut = CreateSut(mock.Object, config);
         sut.Update(TimeSpan.FromMilliseconds(16)); // fresh press
+        sut.ConsumePressedFlags();                  // consume
         sut.Update(TimeSpan.FromMilliseconds(16)); // still held, repeat not reached
 
         sut.Btnp(PicoButton.Left, 0).Should().BeFalse();
+    }
+
+    // --------------------------------------------------------------------------
+    #endregion
+    #region ConsumePressedFlags — input latching
+    // --------------------------------------------------------------------------
+
+    [Fact]
+    public void Btnp_LatchesAcrossMultipleUpdates_UntilConsumed()
+    {
+        // Press on frame 1, keep held for frames 2-3.
+        // Without a consumption the latched press should remain visible.
+        var mock = ProviderWith(PicoButton.Left);
+        var sut = CreateSut(mock.Object);
+        sut.Update(TimeSpan.FromMilliseconds(16));  // fresh press: Btnp true
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeTrue();
+
+        sut.Update(TimeSpan.FromMilliseconds(16));  // frame 2 — still held, no consumption
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeTrue("press was never consumed");
+
+        sut.Update(TimeSpan.FromMilliseconds(16));  // frame 3 — still held
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeTrue("press still not consumed");
+
+        sut.ConsumePressedFlags();
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeFalse("press was consumed");
+    }
+
+    [Fact]
+    public void ConsumePressedFlags_ClearsLatchedPress()
+    {
+        var mock = ProviderWith(PicoButton.Left);
+        var sut = CreateSut(mock.Object);
+        sut.Update(TimeSpan.FromMilliseconds(16));  // fresh press
+
+        sut.ConsumePressedFlags();
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ConsumePressedFlags_MarksPressConsumed_ForContinuedHolding()
+    {
+        // Press, consume (consumedSincePress = true for Left).
+        // Keep held — no fresh press because consumedSincePress is true.
+        var mock = ProviderWith(PicoButton.Left);
+        var sut = CreateSut(mock.Object);
+        sut.Update(TimeSpan.FromMilliseconds(16));  // press
+        sut.ConsumePressedFlags();                   // marks Left as consumed
+
+        sut.Update(TimeSpan.FromMilliseconds(16));  // still held — no new press edge
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeFalse("press was already consumed");
+    }
+
+    [Fact]
+    public void ConsumePressedFlags_AllowsNewPress_AfterReleaseAndRePress()
+    {
+        var mock = ProviderWith(PicoButton.Left);
+        var sut = CreateSut(mock.Object);
+        sut.Update(TimeSpan.FromMilliseconds(16));  // press
+        sut.ConsumePressedFlags();                   // consume
+
+        // Release
+        var released = new bool[7];
+        mock.Setup(p => p.GetHeldButtons()).Returns(released);
+        sut.Update(TimeSpan.FromMilliseconds(16));
+
+        // Re-press — the new press edge resets _consumedSincePress to false
+        var held = new bool[7];
+        held[(int)PicoButton.Left] = true;
+        mock.Setup(p => p.GetHeldButtons()).Returns(held);
+        sut.Update(TimeSpan.FromMilliseconds(16));
+
+        sut.Btnp(PicoButton.Left, 0).Should().BeTrue("re-press after release is a fresh press");
     }
 
     // --------------------------------------------------------------------------

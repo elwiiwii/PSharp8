@@ -4,6 +4,7 @@ internal class SceneSetup : ISceneSetup
 {
     private readonly List<FunctionRegistration> _updateRegistrations = [];
     private readonly List<FunctionRegistration> _drawRegistrations = [];
+    private bool _hasInputReceiver;
 
     private (int Width, int Height) _activeResolution = (128, 128);
     private (int Width, int Height) _pendingResolution = (128, 128);
@@ -44,6 +45,11 @@ internal class SceneSetup : ISceneSetup
         PauseBehavior pauseBehavior = PauseBehavior.Pause)
     {
         var reg = new FunctionRegistration { Callback = callback, Fps = fps, PauseBehavior = pauseBehavior };
+        if (!_hasInputReceiver)
+        {
+            reg.ReceivesInput = true;
+            _hasInputReceiver = true;
+        }
         _updateRegistrations.Add(reg);
         return reg;
     }

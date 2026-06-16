@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Xna.Framework.Input;
 using Moq;
 using PSharp8.Audio;
 using PSharp8.Input;
@@ -793,6 +794,109 @@ public class SceneManagerTests
     }
 
     // --------------------------------------------------------------
+    #endregion
+    #region Input integration — frame-rate mismatch
+    // --------------------------------------------------------------------------
+
+    [Fact]
+    public void InternalUpdate_BtnpCapturesPress_WhenSceneFpsLowerThanGameFps()
+    {
+        // Simulates a 60fps game loop with a 30fps scene.
+        // A button pressed on a frame where the scene callback doesn't fire
+        // should still be visible (via Btnp) when the callback fires later.
+        // Phase 3: SceneManager automatically calls ConsumePressedFlags after
+        // the primary registration's callback, so no manual consume needed.
+        var providerMock = new Mock<IInputProvider>();
+        providerMock.Setup(p => p.GetHeldButtons()).Returns(new bool[7]);
+        providerMock.Setup(p => p.GetMouseState()).Returns(default(MouseState));
+
+        var inputManager = new InputManager(providerMock.Object);
+
+        bool btnpResult = false;
+        var sut = new SceneManager(inputManager);
+        sut.ScheduleScene(() => new TestScene(setup =>
+            setup.RegisterUpdate(() =>
+            {
+                btnpResult = inputManager.Btnp(PicoButton.Left, 0);
+            }, fps: 30)));
+        sut.InternalUpdate(TimeSpan.Zero); // apply scene
+
+        // Frame 1 — press Left
+        var held = new bool[7];
+        held[(int)PicoButton.Left] = true;
+        providerMock.Setup(p => p.GetHeldButtons()).Returns(held);
+        inputManager.Update(TimeSpan.FromMilliseconds(16)); // 60fps input poll
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=16ms < 33ms → no fire
+        btnpResult.Should().BeFalse("callback did not fire yet");
+
+        // Frame 2 — still held
+        inputManager.Update(TimeSpan.FromMilliseconds(16));
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=32ms < 33ms → no fire
+        btnpResult.Should().BeFalse("callback did not fire yet");
+
+        // Frame 3 — still held
+        inputManager.Update(TimeSpan.FromMilliseconds(16));
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=48ms >= 33ms → fires!
+        // Bug scenario: without latching, btnpResult would be false because
+        // _pressedThisFrame was cleared on frames 2 and 3.
+        // With latching, the press from frame 1 is preserved.
+        btnpResult.Should().BeTrue("press from frame 1 was latched until callback on frame 3");
+
+        // Verify SceneManager consumed the press after the callback
+        inputManager.Btnp(PicoButton.Left, 0).Should().BeFalse("SceneManager consumed after primary callback");
+    }
+
+    // --------------------------------------------------------------------------
+    #endregion
+    #region Spiral of death prevention
+    // --------------------------------------------------------------------------
+
+    [Fact]
+    public void InternalUpdate_LimitsAccumulatorSteps_WhenLargeElapsedTime()
+    {
+        // A massive elapsed time (e.g., after a hitch) should not trigger an
+        // unbounded number of catch-up callbacks. The spiral-of-death guard
+        // caps at MaxStepsPerFrame (5) and discards the remainder.
+        const int maxExpectedSteps = 5;
+        var callCount = 0;
+        var sut = BuildWithScene(setup =>
+            setup.RegisterUpdate(() => callCount++, fps: 30));
+
+        // Simulate a 500ms hitch — would be 15+ steps without the guard
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(500));
+
+        callCount.Should().BeLessThanOrEqualTo(maxExpectedSteps);
+    }
+
+    [Fact]
+    public void InternalUpdate_DoesNotDiscardAccumulator_WhenBelowStepLimit()
+    {
+        // Normal operation: elapsed time within the step limit should work
+        // identically to the unbounded accumulator.
+        var callCount = 0;
+        var sut = BuildWithScene(setup =>
+            setup.RegisterUpdate(() => callCount++, fps: 10));
+
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(250)); // 2 steps at 100ms each
+
+        callCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void InternalDraw_LimitsAccumulatorSteps_WhenLargeElapsedTime()
+    {
+        const int maxExpectedSteps = 5;
+        var callCount = 0;
+        var sut = BuildWithScene(setup =>
+            setup.RegisterDraw(() => callCount++, fps: 30));
+
+        // Simulate a 500ms hitch — would be 15+ steps without the guard
+        sut.InternalDraw(TimeSpan.FromMilliseconds(500));
+
+        callCount.Should().BeLessThanOrEqualTo(maxExpectedSteps);
+    }
+
+    // --------------------------------------------------------------------------
     #endregion
     // --------------------------------------------------------------
 }
