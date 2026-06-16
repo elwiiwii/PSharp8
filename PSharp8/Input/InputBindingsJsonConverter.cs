@@ -20,7 +20,7 @@ internal sealed class InputBindingsJsonConverter : JsonConverter<InputBindings>
             if (reader.TokenType != JsonTokenType.PropertyName)
                 throw new JsonException("Expected property name.");
 
-            var keyStr = reader.GetString() ?? throw new JsonException("Property name was null.");
+            string keyStr = reader.GetString() ?? throw new JsonException("Property name was null.");
             if (!Enum.TryParse<PicoButton>(keyStr, ignoreCase: true, out var button))
                 throw new JsonException($"Unknown PicoButton value: '{keyStr}'.");
 
@@ -43,7 +43,7 @@ internal sealed class InputBindingsJsonConverter : JsonConverter<InputBindings>
                 continue;
 
             writer.WritePropertyName(button.ToString());
-            JsonSerializer.Serialize(writer, (IReadOnlyList<InputSource>)sources, options);
+            JsonSerializer.Serialize(writer, sources, options);
         }
         writer.WriteEndObject();
     }

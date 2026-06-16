@@ -62,7 +62,7 @@ internal class EventInputManager
             foreach (InputSource source in _bindings[button])
             {
                 if (!_sourceToButtons.TryGetValue(source, out var list))
-                    _sourceToButtons[source] = list = new List<PicoButton>();
+                    _sourceToButtons[source] = list = [];
                 list.Add(button);
             }
         }

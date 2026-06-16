@@ -17,16 +17,16 @@ internal sealed class TextureCache : IDisposable
 
     internal Texture2D Get(string name)
     {
-        var cached = _cache.Get(name);
+        Texture2D? cached = _cache.Get(name);
         if (cached is not null)
             return cached;
 
-        var path = Path.Combine(_texturesDirectory, name + ".png");
+        string path = Path.Combine(_texturesDirectory, name + ".png");
         if (!File.Exists(path))
             throw new FileNotFoundException($"Texture file not found: '{path}'.", path);
 
         using var stream = File.OpenRead(path);
-        var texture = Texture2D.FromStream(_graphicsDevice, stream);
+        Texture2D texture = Texture2D.FromStream(_graphicsDevice, stream);
         _cache.Put(name, texture);
         return texture;
     }

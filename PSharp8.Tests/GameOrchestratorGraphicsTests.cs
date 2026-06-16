@@ -420,54 +420,5 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
 
     // --------------------------------------------------
     #endregion
-    #region GetMouseScenePosition
-    // --------------------------------------------------
-
-    [Theory]
-    // scale 0 → before first draw → returns sentinel (-1, -1)
-    [InlineData(0, 0, 0, 0, 0, -1f, -1f)]
-    // center pixel, square window, no letterbox
-    [InlineData(256, 256, 4, 0, 0, 64f, 64f)]
-    // top-left corner, no letterbox
-    [InlineData(0, 0, 4, 0, 0, 0f, 0f)]
-    // beyond bottom-right, no letterbox
-    [InlineData(512, 512, 4, 0, 0, 128f, 128f)]
-    // top-left of game view after letterboxing (640×480 window, 128×128 scene)
-    [InlineData(128, 48, 3, 128, 48, 0f, 0f)]
-    // center of game view after letterboxing
-    [InlineData(320, 240, 3, 128, 48, 64f, 64f)]
-    public void ScenePositionFromPresentation_ReturnsExpected_GivenInputs(
-        int mouseX, int mouseY, int scale, int offsetX, int offsetY,
-        float expectedX, float expectedY)
-    {
-        var result = GameOrchestrator.ScenePositionFromPresentation(mouseX, mouseY, scale, offsetX, offsetY);
-
-        result.X.Should().Be(expectedX);
-        result.Y.Should().Be(expectedY);
-    }
-
-    [Fact]
-    public void ScenePositionFromPresentation_ReturnsApproximate_WhenMouseInLetterboxBand()
-    {
-        // mouse in left letterbox band: (0 - 128) / 3 ≈ -42.67, (0 - 48) / 3 = -16
-        var result = GameOrchestrator.ScenePositionFromPresentation(
-            mouseX: 0, mouseY: 0, scale: 3, offsetX: 128, offsetY: 48);
-
-        result.X.Should().BeApproximately(-42.67f, precision: 0.01f);
-        result.Y.Should().BeApproximately(-16f, precision: 0.01f);
-    }
-
-    [Fact]
-    public void GetMouseScenePosition_ReturnsMinusOne_BeforeFirstDraw()
-    {
-        using var sut = BuildOrchestrator();
-
-        var result = sut.GetMouseScenePosition();
-
-        result.Should().Be((-1f, -1f));
-    }
-
-    // --------------------------------------------------
-    #endregion
     // --------------------------------------------------
 }

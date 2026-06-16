@@ -1,6 +1,6 @@
 namespace PSharp8.Input;
 
-public enum MouseInput
+public enum InputState
 {
     Press,
     Pressed,

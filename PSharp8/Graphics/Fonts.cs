@@ -16,9 +16,6 @@ public static class Fonts
 
 public class Font(Dictionary<string, (int Width, int Height)> characters, string textureName)
 {
-    private readonly Dictionary<string, (int Width, int Height)> _characters = characters;
-    private readonly string _textureName = textureName;
-
-    internal Dictionary<string, (int Width, int Height)> Characters => _characters;
-    internal string TextureName => _textureName;
+    internal Dictionary<string, (int Width, int Height)> Characters => characters;
+    internal string TextureName => textureName;
 }

@@ -1,0 +1,37 @@
+namespace PSharp8.Graphics;
+
+public enum PicoColor
+{
+    _00Black = 0,
+    _01DarkBlue = 1,
+    _02DarkPurple = 2,
+    _03DarkGreen = 3,
+    _04Brown = 4,
+    _05DarkGrey = 5,
+    _06LightGrey = 6,
+    _07White = 7,
+    _08Red = 8,
+    _09Orange = 9,
+    _10Yellow = 10,
+    _11Green = 11,
+    _12Blue = 12,
+    _13Lavender = 13,
+    _14Pink = 14,
+    _15LightPeach = 15,
+    _16BrownishBlack = 16,
+    _17DarkerBlue = 17,
+    _18DarkerPurple = 18,
+    _19BlueGreen = 19,
+    _20DarkBrown = 20,
+    _21DarkerGrey = 21,
+    _22MediumGrey = 22,
+    _23LightYellow = 23,
+    _24DarkRed = 24,
+    _25DarkOrange = 25,
+    _26LimeGreen = 26,
+    _27MediumGreen = 27,
+    _28TrueBlue = 28,
+    _29Mauve = 29,
+    _30DarkPeach = 30,
+    _31Peach = 31
+}

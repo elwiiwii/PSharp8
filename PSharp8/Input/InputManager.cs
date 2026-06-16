@@ -1,8 +1,11 @@
+using Microsoft.Xna.Framework.Input;
+
 namespace PSharp8.Input;
 
 internal class InputManager : IInputManager
 {
     private const int ButtonCount = 7; // PicoButton values 0–6
+    private const int MouseButtonCount = 5; // Left, Right, Middle, X1, X2
 
     private readonly IInputProvider _provider;
     private BtnpConfig _config;
@@ -12,6 +15,20 @@ internal class InputManager : IInputManager
     private readonly bool[] _pressedThisFrame = new bool[ButtonCount];
     private readonly double[] _heldMs = new double[ButtonCount];
     private readonly double[] _lastRepeatMs = new double[ButtonCount];
+
+    // Block-until-release flags for scene-change input reset
+    private readonly bool[] _blockUntilRelease = new bool[ButtonCount];
+    private readonly bool[] _mouseBlockUntilRelease = new bool[MouseButtonCount];
+
+    // Mouse state tracking (XNA ButtonState → Pico 4-state InputState)
+    private readonly ButtonState[] _mousePrev = new ButtonState[MouseButtonCount];
+    private readonly ButtonState[] _mouseCurr = new ButtonState[MouseButtonCount];
+    private int _mouseScrollWheel;
+    private int _mouseX;
+    private int _mouseY;
+    private int _presentScale;
+    private int _presentOffsetX;
+    private int _presentOffsetY;
 
     public InputManager(IInputProvider provider, BtnpConfig? config = null)
     {
@@ -35,18 +52,41 @@ internal class InputManager : IInputManager
         Array.Clear(_pressedThisFrame, 0, ButtonCount);
 
         // Poll the provider for current held state
-        var held = _provider.GetHeldButtons();
+        bool[] held = _provider.GetHeldButtons();
         for (int i = 0; i < ButtonCount; i++)
         {
             _heldNow[i] = held[i];
             if (held[i] && !_wasHeld[i])
                 _pressedThisFrame[i] = true;
+
+            // Clear block-until-release when button is released
+            if (_blockUntilRelease[i] && !held[i])
+                _blockUntilRelease[i] = false;
         }
 
         // Update hold timing
         double elapsedMs = elapsed.TotalMilliseconds;
         for (int i = 0; i < ButtonCount; i++)
             UpdateButtonTiming(i, elapsedMs);
+
+        // Poll the provider for raw mouse state
+        MouseState raw = _provider.GetMouseState();
+        _mousePrev.AsSpan().CopyTo(_mouseCurr); // shift current → previous
+        _mouseCurr[0] = raw.LeftButton;
+        _mouseCurr[1] = raw.RightButton;
+        _mouseCurr[2] = raw.MiddleButton;
+        _mouseCurr[3] = raw.XButton1;
+        _mouseCurr[4] = raw.XButton2;
+        _mouseScrollWheel = raw.ScrollWheelValue;
+        _mouseX = raw.X;
+        _mouseY = raw.Y;
+
+        // Clear block-until-release for released mouse buttons
+        for (int j = 0; j < MouseButtonCount; j++)
+        {
+            if (_mouseBlockUntilRelease[j] && _mouseCurr[j] == ButtonState.Released)
+                _mouseBlockUntilRelease[j] = false;
+        }
     }
 
     private void UpdateButtonTiming(int i, double elapsedMs)
@@ -66,34 +106,128 @@ internal class InputManager : IInputManager
             _lastRepeatMs[i] = _heldMs[i];
     }
 
-    public bool Btn(int button, int player)
+    public int Btn()
     {
-        if (InputBlocked) return false;
-        return _heldNow[button];
+        if (InputBlocked) return 0;
+
+        int result = 0;
+        for (int i = 0; i < ButtonCount; i++)
+        {
+            if (_heldNow[i] && !_blockUntilRelease[i])
+                result |= (1 << i);
+        }
+        return result;
     }
 
-    public bool Btnp(int button, int player)
+    public bool Btn(PicoButton button, int player)
+    {
+        int i = (int)button;
+        return !InputBlocked && _heldNow[i] && !_blockUntilRelease[i];
+    }
+
+    public bool Btnp(PicoButton button, int player, bool repeat = true)
     {
         if (InputBlocked) return false;
+        int i = (int)button;
+        if (_blockUntilRelease[i]) return false;
 
         // Pause never auto-repeats
-        if (button == (int)PicoButton.Pause)
-            return _pressedThisFrame[button] && !_wasHeld[button];
+        if (!repeat || button == PicoButton.Pause)
+            return _pressedThisFrame[i] && !_wasHeld[i];
 
         // Fresh press
-        if (_pressedThisFrame[button] && !_wasHeld[button])
+        if (_pressedThisFrame[i] && !_wasHeld[i])
             return true;
 
         // Auto-repeat
-        if (_heldNow[button] && _heldMs[button] >= _config.InitialRepeatMs)
+        if (!_heldNow[i] || !(_heldMs[i] >= _config.InitialRepeatMs)) return false;
+        if (!(_heldMs[i] - _lastRepeatMs[i] >= _config.SubsequentRepeatMs)) return false;
+        _lastRepeatMs[i] = _heldMs[i];
+        return true;
+    }
+
+    public PicoMouseState MouseState()
+    {
+        float sceneX, sceneY;
+        if (_presentScale <= 0)
         {
-            if (_heldMs[button] - _lastRepeatMs[button] >= _config.SubsequentRepeatMs)
-            {
-                _lastRepeatMs[button] = _heldMs[button];
-                return true;
-            }
+            sceneX = -1f;
+            sceneY = -1f;
+        }
+        else
+        {
+            sceneX = (_mouseX - _presentOffsetX) / (float)_presentScale;
+            sceneY = (_mouseY - _presentOffsetY) / (float)_presentScale;
         }
 
-        return false;
+        return new PicoMouseState(
+            sceneX, sceneY,
+            _mouseScrollWheel,
+            ToInputState(0),
+            ToInputState(2),
+            ToInputState(1),
+            ToInputState(3),
+            ToInputState(4));
+    }
+
+    /// <summary>
+    /// Derives the 4-state <see cref="InputState"/> for a mouse button index
+    /// from the previous and current XNA <see cref="ButtonState"/>.
+    /// </summary>
+    private InputState ToInputState(int buttonIndex)
+    {
+        if (_mouseBlockUntilRelease[buttonIndex])
+            return _mouseCurr[buttonIndex] == ButtonState.Pressed
+                ? InputState.Released
+                : InputState.Release;
+
+        bool wasPressed = _mousePrev[buttonIndex] == ButtonState.Pressed;
+        bool isPressed = _mouseCurr[buttonIndex] == ButtonState.Pressed;
+
+        return wasPressed switch
+        {
+            true when isPressed => InputState.Pressed,
+            true when !isPressed => InputState.Release,
+            false when isPressed => InputState.Press,
+            _ => InputState.Released
+        };
+    }
+
+    /// <summary>
+    /// Resets all input state so that currently-held buttons do not register
+    /// until they are released and pressed again.
+    /// </summary>
+    public void ResetInputStates()
+    {
+        // Block Pico buttons that are currently held
+        for (int i = 0; i < ButtonCount; i++)
+            _blockUntilRelease[i] = _heldNow[i];
+
+        // Block mouse buttons that are currently pressed
+        for (int j = 0; j < MouseButtonCount; j++)
+            _mouseBlockUntilRelease[j] = _mouseCurr[j] == ButtonState.Pressed;
+
+        // Clear accumulated hold timing so auto-repeat restarts fresh
+        Array.Clear(_heldMs, 0, ButtonCount);
+        Array.Clear(_lastRepeatMs, 0, ButtonCount);
+    }
+
+    /// <summary>Stores the letterbox presentation transform for scene-position computation.</summary>
+    internal void SetPresentationTransform(int scale, int offsetX, int offsetY)
+    {
+        _presentScale = scale;
+        _presentOffsetX = offsetX;
+        _presentOffsetY = offsetY;
+    }
+
+    /// <summary>
+    /// Pure inverse-transform from window pixel to scene pixel.
+    /// </summary>
+    internal static (float X, float Y) ScenePositionFromPresentation(
+        int mouseX, int mouseY, int scale, int offsetX, int offsetY)
+    {
+        return scale <= 0
+            ? (-1f, -1f)
+            : ((mouseX - offsetX) / (float)scale, (mouseY - offsetY) / (float)scale);
     }
 }

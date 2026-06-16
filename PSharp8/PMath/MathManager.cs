@@ -25,8 +25,8 @@ internal class MathManager
     internal F32 Mid(F32 a, F32 b, F32 c)
     {
         if (a > b) (a, b) = (b, a);
-        if (b > c) (b, c) = (c, b);
-        if (a > b) (a, b) = (b, a);
+        if (b > c) (b, _) = (c, b);
+        if (a > b) (_, b) = (b, a);
         return b;
     }
 

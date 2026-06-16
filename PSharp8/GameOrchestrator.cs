@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 
 namespace PSharp8;
 
@@ -13,29 +14,18 @@ public class GameOrchestrator : IDisposable
         Texture2D MapTexture,
         Dictionary<string, SoundEffect> Sfx);
 
-    private readonly string _sfxDirectory;
-    private readonly string _texturesDirectory;
-    private readonly AudioManager _audioManager;
-    private readonly GraphicsManager _graphicsManager;
-    private readonly IInputManager _inputManager;
-    private readonly IInputProvider _provider;
-    private readonly MathManager _mathManager;
-    private readonly MemoryManager? _memoryManager; // TODO
-    private readonly SceneManager _sceneManager;
-
-    private readonly GraphicsDevice _graphicsDevice;
-    private readonly PaletteManager _paletteManager;
-    private readonly SpriteBatch _spriteBatch;
-    private readonly Texture2D _pixel;
-    private readonly TextureCache _textureCache;
-    private RenderTarget2D _gameRenderTarget;
-    private readonly Dictionary<IScene, SceneAssets> _sceneAssets = new();
     private SpriteMapData? _currentSmData;
-    private bool _isDrawing;
-
-    private int _presentScale;
-    private int _presentOffsetX;
-    private int _presentOffsetY;
+    private readonly GraphicsDevice _graphicsDevice;
+    private readonly MemoryManager? _memoryManager; // TODO
+    private readonly PaletteManager _paletteManager;
+    private readonly Texture2D _pixel;
+    private readonly IInputProvider _provider;
+    private RenderTarget2D _renderTarget;
+    private readonly Dictionary<IScene, SceneAssets> _sceneAssets = new();
+    private readonly string _sfxDirectory;
+    private readonly SpriteBatch _spriteBatch;
+    private readonly TextureCache _textureCache;
+    private readonly string _texturesDirectory;
 
     public GameOrchestrator(
         string musicDirectory,
@@ -49,12 +39,12 @@ public class GameOrchestrator : IDisposable
         BtnpConfig? btnpConfig = null,
         IInputManager? inputManager = null)
     {
-        _audioManager = new AudioManager(
+        AudioManager = new AudioManager(
             musicDirectory ?? throw new ArgumentNullException(nameof(musicDirectory)));
         _sfxDirectory = sfxDirectory ?? throw new ArgumentNullException(nameof(sfxDirectory));
         _texturesDirectory = texturesDirectory ?? throw new ArgumentNullException(nameof(texturesDirectory));
         _provider = inputProvider ?? new NullInputProvider();
-        _inputManager = inputManager ?? new InputManager(_provider, btnpConfig);
+        InputManager = inputManager ?? new InputManager(_provider, btnpConfig);
 
         ArgumentNullException.ThrowIfNull(defaultScene);
         ArgumentNullException.ThrowIfNull(graphicsDevice);
@@ -67,13 +57,13 @@ public class GameOrchestrator : IDisposable
         _textureCache = new TextureCache(graphicsDevice, texturesDirectory);
 
         var pixel = new Texture2D(graphicsDevice, 1, 1);
-        pixel.SetData(new[] { Color.White });
+        pixel.SetData([Color.White]);
         _pixel = pixel;
 
-        var stm = LoadSceneAssets(defaultScene);
+        SpriteTextureManager stm = LoadSceneAssets(defaultScene);
         _currentSmData = _sceneAssets[defaultScene].Data;
 
-        _graphicsManager = new GraphicsManager(
+        GraphicsManager = new GraphicsManager(
             _spriteBatch,
             () => (128, 128),
             graphicsDeviceManager,
@@ -84,36 +74,36 @@ public class GameOrchestrator : IDisposable
             _textureCache,
             window);
 
-        _sceneManager = new SceneManager(
-            _inputManager,
+        SceneManager = new SceneManager(
+            InputManager,
             initialScene: defaultScene,
             onSceneCreated: s => LoadSceneAssets(s),
             onBeforeSceneCallbacks: s =>
             {
                 if (_sceneAssets.TryGetValue(s, out var assets))
                 {
-                    _graphicsManager.SetSpriteTextureManager(assets.TextureManager);
-                    _audioManager.SetSfxDictionary(assets.Sfx);
+                    GraphicsManager.SetSpriteTextureManager(assets.TextureManager);
+                    AudioManager.SetSfxDictionary(assets.Sfx);
                     _currentSmData = assets.Data;
                 }
             },
             onSceneRemoved: RemoveSceneAssets);
 
-        var (rtW, rtH) = _sceneManager.TopResolution;
-        _gameRenderTarget = CreateGameRenderTarget(rtW, rtH);
+        var (rtW, rtH) = SceneManager.TopResolution;
+        _renderTarget = CreateGameRenderTarget(rtW, rtH);
 
-        _mathManager = new MathManager();
+        MathManager = new MathManager();
         _memoryManager = null; // TODO
 
         Initialize();
     }
 
-    internal AudioManager AudioManager => _audioManager;
-    internal GraphicsManager GraphicsManager => _graphicsManager;
-    internal IInputManager InputManager => _inputManager;
-    internal MathManager MathManager => _mathManager;
+    internal AudioManager AudioManager { get; }
+    internal GraphicsManager GraphicsManager { get; }
+    internal IInputManager InputManager { get; }
+    internal MathManager MathManager { get; }
     internal MemoryManager MemoryManager => _memoryManager!;
-    internal SceneManager SceneManager => _sceneManager;
+    internal SceneManager SceneManager { get; }
     internal SpriteMapData SmManager => _currentSmData!;
 
     private void Initialize()
@@ -125,11 +115,10 @@ public class GameOrchestrator : IDisposable
     {
         Texture2D spriteTexture;
         Texture2D mapTexture;
-        string flagString;
 
         if (scene.SpritesPath is not null)
         {
-            var spritesFullPath = Path.Combine(_texturesDirectory, scene.SpritesPath + ".png");
+            string spritesFullPath = Path.Combine(_texturesDirectory, scene.SpritesPath + ".png");
             using var spriteStream = File.OpenRead(spritesFullPath);
             spriteTexture = Texture2D.FromStream(_graphicsDevice, spriteStream);
         }
@@ -140,7 +129,7 @@ public class GameOrchestrator : IDisposable
 
         if (scene.MapPath is not null)
         {
-            var mapFullPath = Path.Combine(_texturesDirectory, scene.MapPath + ".png");
+            string mapFullPath = Path.Combine(_texturesDirectory, scene.MapPath + ".png");
             using var mapStream = File.OpenRead(mapFullPath);
             mapTexture = Texture2D.FromStream(_graphicsDevice, mapStream);
         }
@@ -149,7 +138,7 @@ public class GameOrchestrator : IDisposable
             mapTexture = new Texture2D(_graphicsDevice, 128 * 8, 64 * 8);
         }
 
-        flagString = scene.FlagData is not null ? File.ReadAllText(scene.FlagData) : "";
+        string flagString = scene.FlagData is not null ? File.ReadAllText(scene.FlagData) : "";
 
         var smData = new SpriteMapData(spriteTexture, mapTexture, flagString);
         var lru = new LruCache<SpriteSnapshot, Texture2D>();
@@ -162,7 +151,7 @@ public class GameOrchestrator : IDisposable
             {
                 foreach (var wavPath in Directory.EnumerateFiles(_sfxDirectory, "*.wav"))
                 {
-                    var filename = Path.GetFileNameWithoutExtension(wavPath);
+                    string filename = Path.GetFileNameWithoutExtension(wavPath);
                     if (filename.StartsWith(sfxPack.Prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         using var stream = File.OpenRead(wavPath);
@@ -190,7 +179,7 @@ public class GameOrchestrator : IDisposable
     }
 
     public void UpdateInput(TimeSpan elapsed)
-        => _inputManager.Update(elapsed);
+        => InputManager.Update(elapsed);
 
     /// <inheritdoc cref="UpdateInput(TimeSpan)"/>
     [Obsolete(
@@ -202,20 +191,20 @@ public class GameOrchestrator : IDisposable
     {
         // Delegate to the polling overload; event list is intentionally ignored.
         // Reactivate EventInputManager to restore full event-path behaviour.
-        _inputManager.Update(elapsed);
+        InputManager.Update(elapsed);
     }
 
     public void Update(TimeSpan elapsed)
     {
-        _sceneManager.InternalUpdate(elapsed);
-        _audioManager.Update(elapsed);
+        SceneManager.InternalUpdate(elapsed);
+        AudioManager.Update(elapsed);
     }
 
     /// <summary>Start a draw frame (idempotent: no-op if already in a frame).</summary>
     public void BeginFrame()
     {
-        if (_isDrawing) return;
-        _isDrawing = true;
+        if (IsDrawing) return;
+        IsDrawing = true;
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend,
             SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
     }
@@ -223,26 +212,26 @@ public class GameOrchestrator : IDisposable
     /// <summary>End the current draw frame (no-op if not in a frame).</summary>
     public void EndFrame()
     {
-        if (!_isDrawing) return;
-        _isDrawing = false;
+        if (!IsDrawing) return;
+        IsDrawing = false;
         _spriteBatch.End();
     }
 
     /// <summary>True while a draw frame is active (between BeginFrame and EndFrame).</summary>
-    public bool IsDrawing => _isDrawing;
+    public bool IsDrawing { get; private set; }
 
     public void Draw(TimeSpan elapsed)
     {
-        var (resW, resH) = _sceneManager.TopResolution;
-        if (_gameRenderTarget.Width != resW || _gameRenderTarget.Height != resH)
+        var (resW, resH) = SceneManager.TopResolution;
+        if (_renderTarget.Width != resW || _renderTarget.Height != resH)
         {
-            _gameRenderTarget.Dispose();
-            _gameRenderTarget = CreateGameRenderTarget(resW, resH);
+            _renderTarget.Dispose();
+            _renderTarget = CreateGameRenderTarget(resW, resH);
         }
 
-        _graphicsDevice.SetRenderTarget(_gameRenderTarget);
+        _graphicsDevice.SetRenderTarget(_renderTarget);
         BeginFrame();
-        _sceneManager.InternalDraw(elapsed);
+        SceneManager.InternalDraw(elapsed);
         EndFrame();
         _graphicsDevice.SetRenderTarget(null);
 
@@ -254,7 +243,7 @@ public class GameOrchestrator : IDisposable
     }
 
     private RenderTarget2D CreateGameRenderTarget(int w, int h)
-        => new RenderTarget2D(_graphicsDevice, w, h, false,
+        => new(_graphicsDevice, w, h, false,
             SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
 
     private void PresentGameToScreen()
@@ -262,8 +251,8 @@ public class GameOrchestrator : IDisposable
         var pp = _graphicsDevice.PresentationParameters;
         int windowW = pp.BackBufferWidth;
         int windowH = pp.BackBufferHeight;
-        int rtW = _gameRenderTarget.Width;
-        int rtH = _gameRenderTarget.Height;
+        int rtW = _renderTarget.Width;
+        int rtH = _renderTarget.Height;
 
         int scale = Math.Max(1, Math.Min(windowW / rtW, windowH / rtH));
         int scaledW = rtW * scale;
@@ -271,45 +260,23 @@ public class GameOrchestrator : IDisposable
         int offsetX = (windowW - scaledW) / 2;
         int offsetY = (windowH - scaledH) / 2;
 
-        _presentScale = scale;
-        _presentOffsetX = offsetX;
-        _presentOffsetY = offsetY;
+        var mgr = (InputManager)InputManager;
+        mgr.SetPresentationTransform(scale, offsetX, offsetY);
 
         _graphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque,
             SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-        _spriteBatch.Draw(_gameRenderTarget,
+        _spriteBatch.Draw(_renderTarget,
             new Rectangle(offsetX, offsetY, scaledW, scaledH),
             Color.White);
         _spriteBatch.End();
-    }
-
-    /// <summary>
-    /// Converts a raw window mouse coordinate to a scene (game-pixel) coordinate
-    /// using the scale and letterbox offsets computed during the last draw.
-    /// Returns (-1, -1) before the first draw frame.
-    /// </summary>
-    public (float X, float Y) GetMouseScenePosition()
-    {
-        var state = Microsoft.Xna.Framework.Input.Mouse.GetState();
-        return ScenePositionFromPresentation(state.X, state.Y, _presentScale, _presentOffsetX, _presentOffsetY);
-    }
-
-    /// <summary>
-    /// Pure inverse-transform from window pixel to scene pixel.
-    /// </summary>
-    internal static (float X, float Y) ScenePositionFromPresentation(
-        int mouseX, int mouseY, int scale, int offsetX, int offsetY)
-    {
-        if (scale <= 0) return (-1f, -1f);
-        return ((mouseX - offsetX) / (float)scale, (mouseY - offsetY) / (float)scale);
     }
 
     public void ApplyInputSettings(InputBindings bindings, BtnpConfig? btnpConfig = null)
     {
         ArgumentNullException.ThrowIfNull(bindings);
         _provider.SetBindings(bindings);
-        if (btnpConfig is not null && _inputManager is InputManager realManager)
+        if (btnpConfig is not null && InputManager is InputManager realManager)
             realManager.UpdateConfig(btnpConfig);
     }
 
@@ -320,8 +287,8 @@ public class GameOrchestrator : IDisposable
         if (sfxVolume < 0 || sfxVolume > 100)
             throw new ArgumentOutOfRangeException(nameof(sfxVolume), sfxVolume, "Must be 0–100.");
 
-        _audioManager.SetMusicVolume(musicVolume / 100f);
-        _audioManager.SetSfxVolume(sfxVolume / 100f);
+        AudioManager.SetMusicVolume(musicVolume / 100f);
+        AudioManager.SetSfxVolume(sfxVolume / 100f);
     }
 
     public void LoadSoundtracks(IReadOnlyList<Soundtrack> soundtracks, string activeSoundtrack)
@@ -329,16 +296,16 @@ public class GameOrchestrator : IDisposable
         ArgumentNullException.ThrowIfNull(soundtracks);
         ArgumentNullException.ThrowIfNull(activeSoundtrack);
 
-        _audioManager.SetSoundtracks(soundtracks.ToList());
-        _audioManager.SetActiveSoundtrack(activeSoundtrack);
+        AudioManager.SetSoundtracks(soundtracks.ToList());
+        AudioManager.SetActiveSoundtrack(activeSoundtrack);
     }
 
     public void LoadSfxPacks(IReadOnlyList<SfxPack> sfxPacks, string activePack)
     {
         ArgumentNullException.ThrowIfNull(sfxPacks);
         ArgumentNullException.ThrowIfNull(activePack);
-        _audioManager.SetSfxPacks(sfxPacks.ToList());
-        _audioManager.SetActiveSfxPack(activePack);
+        AudioManager.SetSfxPacks(sfxPacks.ToList());
+        AudioManager.SetActiveSfxPack(activePack);
     }
 
     public void Dispose()
@@ -348,18 +315,20 @@ public class GameOrchestrator : IDisposable
         _pixel.Dispose();
         _spriteBatch.Dispose();
         _textureCache.Dispose();
-        _audioManager.Dispose();
-        _gameRenderTarget.Dispose();
+        AudioManager.Dispose();
+        _renderTarget.Dispose();
     }
 
     /// <summary>
     /// Default <see cref="IInputProvider"/> used when the caller does not supply one.
     /// Reports all buttons as not held and ignores binding changes.
+    /// Returns default mouse state.
     /// </summary>
     private sealed class NullInputProvider : IInputProvider
     {
         public bool[] GetHeldButtons() => new bool[7];
         public void SetBindings(InputBindings bindings) { }
+        public MouseState GetMouseState() => default;
     }
 }
 

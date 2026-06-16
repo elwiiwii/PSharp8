@@ -12,7 +12,7 @@ internal class AudioManager : IDisposable
     private Dictionary<string, SoundEffect> _sfxDictionary = [];
     private List<SfxPack>? _sfxPacks;
     private SfxPack? _activeSfxPack;
-    internal readonly List<SoundEffectInstance> _sfxInstances = [];
+    internal readonly List<SoundEffectInstance> SfxInstances = [];
 
     internal AudioManager(string musicDirectory)
     {
@@ -63,18 +63,18 @@ internal class AudioManager : IDisposable
         }
 
         // Fade-out reversal: same track replayed during fade-out
-        if (_fade.IsFading && _fade.IsFadingOut && n == _playback.CurrentTrackIndex)
+        if (_fade is { IsFading: true, IsFadingOut: true } && n == _playback.CurrentTrackIndex)
         {
-            var reversalMs = (int)Math.Max(_fade.FadeElapsedMs, 1);
+            int reversalMs = (int)Math.Max(_fade.FadeElapsedMs, 1);
             _fade.BeginFade(reversalMs, _playback.CurrentVolume, 1f, fadingOut: false);
             return;
         }
 
         // Crossfade reversal: old track replayed during active crossfade
-        if (_fade.IsFading && !_fade.IsFadingOut && _playback.HasOutgoingInstance && n == _playback.OutgoingTrackIndex)
+        if (_fade is { IsFading: true, IsFadingOut: false } && _playback.HasOutgoingInstance && n == _playback.OutgoingTrackIndex)
         {
             _playback.ReverseCrossfade(n, _activeSoundtrack.Tracks[n]);
-            var reversalMs = (int)Math.Max(_fade.FadeElapsedMs, 1);
+            int reversalMs = (int)Math.Max(_fade.FadeElapsedMs, 1);
             _fade.BeginFade(reversalMs, _playback.CurrentVolume, 1f, fadingOut: false);
             return;
         }
@@ -87,7 +87,7 @@ internal class AudioManager : IDisposable
                 _playback.DisposeCurrent();
         }
 
-        var track = _activeSoundtrack.Tracks[n];
+        Track track = _activeSoundtrack.Tracks[n];
         _playback.StartTrack(track, n);
 
         if (fadeMs > 0)
@@ -109,12 +109,12 @@ internal class AudioManager : IDisposable
         if (_activeSfxPack is null)
             throw new InvalidOperationException("No active SFX pack set. Call SetSfxPacks and SetActiveSfxPack first.");
 
-        var key = _activeSfxPack.Prefix + n;
+        string key = _activeSfxPack.Prefix + n;
         if (!_sfxDictionary.TryGetValue(key, out var soundEffect))
             throw new KeyNotFoundException($"Sound effect '{key}' not found in SFX dictionary.");
 
         var newInstance = soundEffect.CreateInstance();
-        _sfxInstances.Add(newInstance);
+        SfxInstances.Add(newInstance);
         newInstance.Play();
     }
 
@@ -158,7 +158,7 @@ internal class AudioManager : IDisposable
     internal void SetSfxVolume(float volume)
     {
         SfxBaseVolume = volume;
-        foreach (var instance in _sfxInstances)
+        foreach (var instance in SfxInstances)
             instance.Volume = volume;
     }
 
@@ -199,8 +199,8 @@ internal class AudioManager : IDisposable
         if (!_fade.IsFading)
             return;
 
-        var wasFadingOut = _fade.IsFadingOut;
-        var target = _fade.Complete();
+        bool wasFadingOut = _fade.IsFadingOut;
+        float? target = _fade.Complete();
 
         if (wasFadingOut)
         {
@@ -216,12 +216,12 @@ internal class AudioManager : IDisposable
 
     internal void CleanUpFinishedSfx()
     {
-        for (var i = _sfxInstances.Count - 1; i >= 0; i--)
+        for (int i = SfxInstances.Count - 1; i >= 0; i--)
         {
-            if (_sfxInstances[i].State == SoundState.Stopped)
+            if (SfxInstances[i].State == SoundState.Stopped)
             {
-                _sfxInstances[i].Dispose();
-                _sfxInstances.RemoveAt(i);
+                SfxInstances[i].Dispose();
+                SfxInstances.RemoveAt(i);
             }
         }
     }
@@ -239,7 +239,7 @@ internal class AudioManager : IDisposable
         if (!_fade.IsFading)
             return;
 
-        var volume = _fade.Update(elapsed.TotalMilliseconds);
+        float? volume = _fade.Update(elapsed.TotalMilliseconds);
         if (volume.HasValue)
             _playback.ApplyVolume(volume.Value);
 
@@ -251,12 +251,12 @@ internal class AudioManager : IDisposable
     {
         _playback.StopAndDispose();
 
-        foreach (var instance in _sfxInstances)
+        foreach (var instance in SfxInstances)
         {
             instance.Stop();
             instance.Dispose();
         }
-        _sfxInstances.Clear();
+        SfxInstances.Clear();
     }
 
     #endregion

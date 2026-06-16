@@ -1,7 +1,9 @@
+using Microsoft.Xna.Framework.Input;
+
 namespace PSharp8.Input;
 
 /// <summary>
-/// Supplies raw button-held state each frame to <see cref="InputManager"/>.
+/// Supplies raw button-held state and raw mouse state each frame to <see cref="InputManager"/>.
 /// </summary>
 /// <remarks>
 /// Implementations are responsible for translating physical hardware state (keyboard,
@@ -22,4 +24,9 @@ public interface IInputProvider
     /// <see cref="PicoButton"/>s.
     /// </summary>
     void SetBindings(InputBindings bindings);
+
+    /// <summary>
+    /// Returns the raw XNA <see cref="MouseState"/> for the current frame.
+    /// </summary>
+    MouseState GetMouseState();
 }

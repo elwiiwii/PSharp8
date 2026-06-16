@@ -15,7 +15,7 @@ internal readonly struct PaletteSnapshot : IEquatable<PaletteSnapshot>
     }
 
     public bool Equals(PaletteSnapshot other)
-        => (_entries ?? []).SequenceEqual(other._entries ?? []);
+        => (_entries ?? []).SequenceEqual(other._entries);
 
     public override bool Equals(object? obj)
         => obj is PaletteSnapshot other && Equals(other);

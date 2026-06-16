@@ -51,6 +51,8 @@ internal class SceneManager
 
     internal void InternalUpdate(TimeSpan elapsed)
     {
+        bool sceneChanged = false;
+
         if (_pendingSchedule is not null)
         {
             var factory = _pendingSchedule;
@@ -59,12 +61,14 @@ internal class SceneManager
                 _onSceneRemoved?.Invoke(entry.Scene);
             _stack.Clear();
             _stack.Add(CreateAndInitScene(factory));
+            sceneChanged = true;
         }
         else if (_pendingPush is not null)
         {
             var factory = _pendingPush;
             _pendingPush = null;
             _stack.Add(CreateAndInitScene(factory));
+            sceneChanged = true;
         }
         else if (_pendingPop)
         {
@@ -73,10 +77,14 @@ internal class SceneManager
             {
                 _onSceneRemoved?.Invoke(_stack[^1].Scene);
                 _stack.RemoveAt(_stack.Count - 1);
+                sceneChanged = true;
             }
             if (_stack.Count > 0)
                 _stack[^1].Setup.ResetAccumulators();
         }
+
+        if (sceneChanged)
+            _inputManager.ResetInputStates();
 
         if (_stack.Count == 0) return;
 
@@ -87,13 +95,13 @@ internal class SceneManager
         {
             _onBeforeSceneCallbacks?.Invoke(_stack[i].Scene);
             bool isTop = i == _stack.Count - 1;
-            var setup = _stack[i].Setup;
+            SceneSetup setup = _stack[i].Setup;
             foreach (var reg in setup.UpdateRegistrations)
             {
                 if (!reg.Enabled) continue;
                 if (!isTop && reg.PauseBehavior == PauseBehavior.Pause) continue;
                 reg.Accumulator += elapsed;
-                var interval = TimeSpan.FromSeconds(1.0 / reg.Fps);
+                TimeSpan interval = TimeSpan.FromSeconds(1.0 / reg.Fps);
                 while (reg.Accumulator >= interval)
                 {
                     reg.Accumulator -= interval;

@@ -55,7 +55,7 @@ internal class GraphicsManager
         centerX -= _camera.x;
         centerY -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         IterateMidpointArc(radius, (dx, dy) =>
         {
@@ -80,7 +80,7 @@ internal class GraphicsManager
         centerX -= _camera.x;
         centerY -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         IterateMidpointArc(radius, (dx, dy) =>
         {
@@ -109,7 +109,7 @@ internal class GraphicsManager
         endX -= _camera.x;
         endY -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         bool horiz = Math.Abs(endX - startX) >= Math.Abs(endY - startY);
         int dx = startX <= endX ? 1 : -1;
@@ -146,7 +146,7 @@ internal class GraphicsManager
         x -= _camera.x;
         y -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         DrawScaledPixel(x, y, mapped);
     }
@@ -161,7 +161,7 @@ internal class GraphicsManager
         xLeft -= _camera.x;
         yTop -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         DrawScaledPixel(xLeft, yTop, mapped, width);
         DrawScaledPixel(xLeft, yTop + height - 1, mapped, width);
@@ -179,7 +179,7 @@ internal class GraphicsManager
         xLeft -= _camera.x;
         yTop -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         DrawScaledPixel(xLeft, yTop, mapped, width, height);
     }
@@ -194,7 +194,7 @@ internal class GraphicsManager
         x -= _camera.x;
         y -= _camera.y;
 
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         int cornerRadius = Math.Clamp(radius + 1, 0, Math.Min(width, height) / 2);
 
@@ -241,7 +241,7 @@ internal class GraphicsManager
         x -= _camera.x;
         y -= _camera.y;
         
-        var mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
+        Color mapped = _paletteManager.GetMappedColor(color, ignoreTransparency: true);
 
         int cornerRadius = Math.Clamp(radius + 1, 0, Math.Min(width, height) / 2);
 
@@ -443,9 +443,9 @@ internal class GraphicsManager
     internal void DrawTexture(string textureName, double x, double y, Color color,
             double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
     {
-        var texture = _textureCache.Get(textureName);
-        var destX = (int)x - _camera.x;
-        var destY = (int)y - _camera.y;
+        Texture2D texture = _textureCache.Get(textureName);
+        int destX = (int)x - _camera.x;
+        int destY = (int)y - _camera.y;
 
         SpriteEffects effects = SpriteEffects.None;
         if (flipX) effects |= SpriteEffects.FlipHorizontally;

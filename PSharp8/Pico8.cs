@@ -1,20 +1,19 @@
 using FixMath;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 
 namespace PSharp8;
 
 public static class Pico8
 {
-    private static readonly AsyncLocal<GameOrchestrator?> _orchestrator = new();
+    private static readonly AsyncLocal<GameOrchestrator?> Orchestrator = new();
 
     private static GameOrchestrator Orch =>
-        _orchestrator.Value ?? throw new InvalidOperationException(
+        Orchestrator.Value ?? throw new InvalidOperationException(
             "Pico8 static API has not been initialized. Call Pico8.Initialize(orchestrator) first.");
 
     public static void Initialize(GameOrchestrator orchestrator)
     {
-        _orchestrator.Value = orchestrator ?? throw new ArgumentNullException(nameof(orchestrator));
+        Orchestrator.Value = orchestrator ?? throw new ArgumentNullException(nameof(orchestrator));
     }
 
     public static Dictionary<Color, Color> BasePalette => new() {
@@ -65,34 +64,31 @@ public static class Pico8
     public static bool IsDrawing => Orch.IsDrawing;
 
     #endregion
-
     #region INPUT API
 
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Btn
     /// </summary>
-    public static bool Btn(int button, int player = 0)
+    
+    public static int Btn()
+        => Orch.InputManager.Btn();
+
+    /// <summary>
+    /// https://pico-8.fandom.com/wiki/Btn
+    /// </summary>
+    public static bool Btn(PicoButton button, int player = 0)
         => Orch.InputManager.Btn(button, player);
 
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Btnp
     /// </summary>
-    public static bool Btnp(int button, int player = 0)
-        => Orch.InputManager.Btnp(button, player);
+    public static bool Btnp(PicoButton button, int player = 0, bool repeat = true)
+        => Orch.InputManager.Btnp(button, player, repeat);
 
-    public static MouseState MouseState()
-        => Orch.GetMouseState();
+    public static PicoMouseState MouseState()
+        => Orch.InputManager.MouseState();
     
-    /// <summary>
-    /// Returns the current mouse position in scene (game-pixel) coordinates,
-    /// accounting for integer scaling and letterboxing.
-    /// Returns (-1, -1) before the first draw frame.
-    /// </summary>
-    public static (float X, float Y) MouseScenePosition()
-        => Orch.GetMouseScenePosition();
-
     #endregion
-
     #region GRAPHICS API
 
     /// <summary>
@@ -110,15 +106,15 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Circ
     /// </summary>
-    public static void Circ(double x, double y, double radius, double color)
+    public static void Circ(double x, double y, double radius, PicoColor color)
         => Orch.GraphicsManager.Circ((int)x, (int)y, (int)radius, BasePalette.ElementAt((int)color).Key);
 
     public static void Circ(double x, double y, double radius, Color color)
         => Orch.GraphicsManager.Circ((int)x, (int)y, (int)radius, color);
 
-    public static void Circ(F32 x, F32 y, F32 radius, F32 color)
+    public static void Circ(F32 x, F32 y, F32 radius, PicoColor color)
         => Orch.GraphicsManager.Circ(F32.FloorToInt(x), F32.FloorToInt(y),
-                F32.FloorToInt(radius), BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                F32.FloorToInt(radius), BasePalette.ElementAt((int)color).Key);
 
     public static void Circ(F32 x, F32 y, F32 radius, Color color)
         => Orch.GraphicsManager.Circ(F32.FloorToInt(x), F32.FloorToInt(y),
@@ -127,15 +123,15 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Circfill
     /// </summary>
-    public static void Circfill(double x, double y, double radius, double color)
+    public static void Circfill(double x, double y, double radius, PicoColor color)
         => Orch.GraphicsManager.Circfill((int)x, (int)y, (int)radius, BasePalette.ElementAt((int)color).Key);
 
     public static void Circfill(double x, double y, double radius, Color color)
         => Orch.GraphicsManager.Circfill((int)x, (int)y, (int)radius, color);
 
-    public static void Circfill(F32 x, F32 y, F32 radius, F32 color)
+    public static void Circfill(F32 x, F32 y, F32 radius, PicoColor color)
         => Orch.GraphicsManager.Circfill(F32.FloorToInt(x), F32.FloorToInt(y),
-                F32.FloorToInt(radius), BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                F32.FloorToInt(radius), BasePalette.ElementAt((int)color).Key);
 
     public static void Circfill(F32 x, F32 y, F32 radius, Color color)
         => Orch.GraphicsManager.Circfill(F32.FloorToInt(x), F32.FloorToInt(y),
@@ -144,7 +140,7 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Cls
     /// </summary>
-    public static void Cls(double color = 0)
+    public static void Cls(PicoColor color = PicoColor._00Black)
         => Orch.GraphicsManager.Cls(BasePalette.ElementAt((int)color).Key);
 
     public static void Cls(Color color)
@@ -153,16 +149,16 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Line
     /// </summary>
-    public static void Line(double xStart, double yStart, double xEnd, double yEnd, double color)
+    public static void Line(double xStart, double yStart, double xEnd, double yEnd, PicoColor color)
         => Orch.GraphicsManager.Line((int)xStart, (int)yStart, (int)xEnd, (int)yEnd,
                 BasePalette.ElementAt((int)color).Key);
 
     public static void Line(double xStart, double yStart, double xEnd, double yEnd, Color color)
         => Orch.GraphicsManager.Line((int)xStart, (int)yStart, (int)xEnd, (int)yEnd, color);
 
-    public static void Line(F32 xStart, F32 yStart, F32 xEnd, F32 yEnd, F32 color)
+    public static void Line(F32 xStart, F32 yStart, F32 xEnd, F32 yEnd, PicoColor color)
         => Orch.GraphicsManager.Line(F32.FloorToInt(xStart), F32.FloorToInt(yStart),
-                F32.FloorToInt(xEnd), F32.FloorToInt(yEnd), BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                F32.FloorToInt(xEnd), F32.FloorToInt(yEnd), BasePalette.ElementAt((int)color).Key);
 
     public static void Line(F32 xStart, F32 yStart, F32 xEnd, F32 yEnd, Color color)
         => Orch.GraphicsManager.Line(F32.FloorToInt(xStart), F32.FloorToInt(yStart),
@@ -187,25 +183,18 @@ public static class Pico8
     public static void Pal()
         => Orch.GraphicsManager.Pal();
 
-    public static void Pal(double index, double value)
+    public static void Pal(PicoColor index, PicoColor color)
         => Orch.GraphicsManager.Pal(BasePalette.ElementAt((int)index).Key,
-                BasePalette.ElementAt((int)value).Key);
+                BasePalette.ElementAt((int)color).Key);
 
-    public static void Pal(double index, Color color)
+    public static void Pal(PicoColor index, Color color)
         => Orch.GraphicsManager.Pal(BasePalette.ElementAt((int)index).Key, color);
 
-    public static void Pal(F32 index, F32 color)
-        => Orch.GraphicsManager.Pal(BasePalette.ElementAt(F32.FloorToInt(index)).Key,
-                BasePalette.ElementAt(F32.FloorToInt(color)).Key);
-
-    public static void Pal(F32 index, Color color)
-        => Orch.GraphicsManager.Pal(BasePalette.ElementAt(F32.FloorToInt(index)).Key, color);
-    
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Pal
     /// </summary>
-    public static void PalAll(double value)
-        => Orch.GraphicsManager.PalAll(BasePalette.ElementAt((int)value).Key);
+    public static void PalAll(PicoColor color)
+        => Orch.GraphicsManager.PalAll(BasePalette.ElementAt((int)color).Key);
 
     public static void PalAll(Color color)
         => Orch.GraphicsManager.PalAll(color);
@@ -216,17 +205,14 @@ public static class Pico8
     public static void Palt()
         => Orch.GraphicsManager.Palt();
 
-    public static void Palt(double index, bool isTransparent)
-        => Orch.GraphicsManager.Palt(BasePalette.ElementAt((int)index).Key, isTransparent ? 0 : 255);
+    public static void Palt(PicoColor color, bool isTransparent)
+        => Orch.GraphicsManager.Palt(BasePalette.ElementAt((int)color).Key, isTransparent ? 0 : 255);
 
-    public static void Palt(double index, double opacity)
-        => Orch.GraphicsManager.Palt(BasePalette.ElementAt((int)index).Key, (int)opacity);
+    public static void Palt(PicoColor color, double opacity)
+        => Orch.GraphicsManager.Palt(BasePalette.ElementAt((int)color).Key, (int)opacity);
 
-    public static void Palt(F32 index, bool isTransparent)
-        => Orch.GraphicsManager.Palt(BasePalette.ElementAt(F32.FloorToInt(index)).Key, isTransparent ? 0 : 255);
-
-    public static void Palt(F32 index, F32 opacity)
-        => Orch.GraphicsManager.Palt(BasePalette.ElementAt(F32.FloorToInt(index)).Key, F32.FloorToInt(opacity));
+    public static void Palt(PicoColor color, F32 opacity)
+        => Orch.GraphicsManager.Palt(BasePalette.ElementAt((int)color).Key, F32.FloorToInt(opacity));
     
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Palt
@@ -243,15 +229,15 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Print
     /// </summary>
-    public static void Print(string text, double x, double y, double color, Font? font = null)
+    public static void Print(string text, double x, double y, PicoColor color, Font? font = null)
         => Orch.GraphicsManager.Print(text, (int)x, (int)y, BasePalette.ElementAt((int)color).Key, font ?? Fonts.P8SCII);
 
     public static void Print(string text, double x, double y, Color color, Font? font = null)
         => Orch.GraphicsManager.Print(text, (int)x, (int)y, color, font ?? Fonts.P8SCII);
 
-    public static void Print(string text, F32 x, F32 y, F32 color, Font? font = null)
+    public static void Print(string text, F32 x, F32 y, PicoColor color, Font? font = null)
         => Orch.GraphicsManager.Print(text, F32.FloorToInt(x), F32.FloorToInt(y),
-                BasePalette.ElementAt(F32.FloorToInt(color)).Key, font ?? Fonts.P8SCII);
+                BasePalette.ElementAt((int)color).Key, font ?? Fonts.P8SCII);
 
     public static void Print(string text, F32 x, F32 y, Color color, Font? font = null)
         => Orch.GraphicsManager.Print(text, F32.FloorToInt(x), F32.FloorToInt(y), color, font ?? Fonts.P8SCII);
@@ -259,15 +245,15 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Pset
     /// </summary>
-    public static void Pset(double x, double y, double color)
+    public static void Pset(double x, double y, PicoColor color)
         => Orch.GraphicsManager.Pset((int)x, (int)y, BasePalette.ElementAt((int)color).Key);
 
     public static void Pset(double x, double y, Color color)
         => Orch.GraphicsManager.Pset((int)x, (int)y, color);
 
-    public static void Pset(F32 x, F32 y, F32 color)
+    public static void Pset(F32 x, F32 y, PicoColor color)
         => Orch.GraphicsManager.Pset(F32.FloorToInt(x), F32.FloorToInt(y),
-                BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                BasePalette.ElementAt((int)color).Key);
 
     public static void Pset(F32 x, F32 y, Color color)
         => Orch.GraphicsManager.Pset(F32.FloorToInt(x), F32.FloorToInt(y), color);
@@ -275,16 +261,16 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Rect
     /// </summary>
-    public static void Rect(double xLeft, double yTop, double xRight, double yBottom, double color)
+    public static void Rect(double xLeft, double yTop, double xRight, double yBottom, PicoColor color)
         => Orch.GraphicsManager.Rect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
                 BasePalette.ElementAt((int)color).Key);
 
     public static void Rect(double xLeft, double yTop, double xRight, double yBottom, Color color)
         => Orch.GraphicsManager.Rect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, color);
 
-    public static void Rect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 color)
+    public static void Rect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, PicoColor color)
         => Orch.GraphicsManager.Rect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt((int)color).Key);
 
     public static void Rect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, Color color)
         => Orch.GraphicsManager.Rect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
@@ -293,16 +279,16 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Rectfill
     /// </summary>
-    public static void Rectfill(double xLeft, double yTop, double xRight, double yBottom, double color)
+    public static void Rectfill(double xLeft, double yTop, double xRight, double yBottom, PicoColor color)
         => Orch.GraphicsManager.Rectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
                 BasePalette.ElementAt((int)color).Key);
 
     public static void Rectfill(double xLeft, double yTop, double xRight, double yBottom, Color color)
         => Orch.GraphicsManager.Rectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, color);
 
-    public static void Rectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 color)
+    public static void Rectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, PicoColor color)
         => Orch.GraphicsManager.Rectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt((int)color).Key);
 
     public static void Rectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, Color color)
         => Orch.GraphicsManager.Rectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
@@ -311,17 +297,17 @@ public static class Pico8
     /// <summary>
     /// https://www.lexaloffle.com/bbs/?tid=150992
     /// </summary>
-    public static void Rrect(double xLeft, double yTop, double xRight, double yBottom, double radius, double color)
+    public static void Rrect(double xLeft, double yTop, double xRight, double yBottom, double radius, PicoColor color)
         => Orch.GraphicsManager.Rrect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
                 (int)radius, BasePalette.ElementAt((int)color).Key);
 
     public static void Rrect(double xLeft, double yTop, double xRight, double yBottom, double radius, Color color)
         => Orch.GraphicsManager.Rrect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, (int)radius, color);
 
-    public static void Rrect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, F32 color)
+    public static void Rrect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, PicoColor color)
         => Orch.GraphicsManager.Rrect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
                 F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius),
-                BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                BasePalette.ElementAt((int)color).Key);
 
     public static void Rrect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, Color color)
         => Orch.GraphicsManager.Rrect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
@@ -330,17 +316,17 @@ public static class Pico8
     /// <summary>
     /// https://www.lexaloffle.com/bbs/?tid=150992
     /// </summary>
-    public static void Rrectfill(double xLeft, double yTop, double xRight, double yBottom, double radius, double color)
+    public static void Rrectfill(double xLeft, double yTop, double xRight, double yBottom, double radius, PicoColor color)
         => Orch.GraphicsManager.Rrectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
                 (int)radius, BasePalette.ElementAt((int)color).Key);
 
     public static void Rrectfill(double xLeft, double yTop, double xRight, double yBottom, double radius, Color color)
         => Orch.GraphicsManager.Rrectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, (int)radius, color);
 
-    public static void Rrectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, F32 color)
+    public static void Rrectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, PicoColor color)
         => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
                 F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius),
-                BasePalette.ElementAt(F32.FloorToInt(color)).Key);
+                BasePalette.ElementAt((int)color).Key);
 
     public static void Rrectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, Color color)
         => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
@@ -372,7 +358,6 @@ public static class Pico8
                 F32.FloorToInt(destWidth), F32.FloorToInt(destHeight), flipX, flipY);
 
     #endregion
-
     #region SCENE MANAGEMENT API
 
     /// <summary>
@@ -382,7 +367,6 @@ public static class Pico8
         => Orch.SceneManager.ScheduleScene(sceneFactory);
 
     #endregion
-
     #region MEMORY API
 
     /// <summary>
@@ -456,7 +440,6 @@ public static class Pico8
         => Orch.SmManager.MapToSpritesheet2D(cellX, cellY, cellW, cellH, destX, destY, destW, destH, @base);
 
     #endregion
-
     #region AUDIO API
 
     /// <summary>
@@ -472,7 +455,6 @@ public static class Pico8
         => Orch.AudioManager.Sfx((int)n);
 
     #endregion
-
     #region MATH API
 
     /// <summary>
@@ -593,23 +575,24 @@ public static class Pico8
         => Orch.MathManager.Srand(seed);
 
     #endregion
-
     #region API EXTENSIONS
 
     /// <summary>
     /// DrawTexture
     /// </summary>
-    public static void DrawTexture(string textureName, double x, double y, double color,
+    public static void DrawTexture(string textureName, double x, double y, PicoColor color,
             double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
-        => Orch.GraphicsManager.DrawTexture(textureName, x, y, BasePalette.ElementAt((int)color).Key, scaleX, scaleY, flipX, flipY);
+        => Orch.GraphicsManager.DrawTexture(textureName, x, y, BasePalette.ElementAt((int)color).Key,
+            scaleX, scaleY, flipX, flipY);
     
     public static void DrawTexture(string textureName, double x, double y, Color color,
             double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
         => Orch.GraphicsManager.DrawTexture(textureName, x, y, color, scaleX, scaleY, flipX, flipY);
     
     public static void DrawTexture(string textureName, double x, double y, Rectangle sourceRect,
-            double color, double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
-        => Orch.GraphicsManager.DrawTexture(textureName, x, y, BasePalette.ElementAt((int)color).Key, scaleX, scaleY, flipX, flipY);
+            PicoColor color, double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
+        => Orch.GraphicsManager.DrawTexture(textureName, x, y, BasePalette.ElementAt((int)color).Key,
+            scaleX, scaleY, flipX, flipY);
     
     public static void DrawTexture(string textureName, double x, double y, Rectangle sourceRect,
             Color color, double scaleX = 1, double scaleY = 1, bool flipX = false, bool flipY = false)
@@ -618,7 +601,7 @@ public static class Pico8
     /// <summary>
     /// DrawLine
     /// </summary>
-    public static void DrawLine(Vector2 start, Vector2 end, double color, double thickness)
+    public static void DrawLine(Vector2 start, Vector2 end, PicoColor color, double thickness)
         => Orch.GraphicsManager.DrawLine(start, end, BasePalette.ElementAt((int)color).Key, thickness);
     
     public static void DrawLine(Vector2 start, Vector2 end, Color color, double thickness)
@@ -627,7 +610,7 @@ public static class Pico8
     /// <summary>
     /// DrawCirc
     /// </summary>
-    public static void DrawCirc(Vector2 center, double radius, double color, double thickness, int segments = 32)
+    public static void DrawCirc(Vector2 center, double radius, PicoColor color, double thickness, int segments = 32)
         => Orch.GraphicsManager.DrawCirc(center, radius, BasePalette.ElementAt((int)color).Key, thickness, segments);
     
     public static void DrawCirc(Vector2 center, double radius, Color color, double thickness, int segments = 32)
@@ -636,13 +619,13 @@ public static class Pico8
     /// <summary>
     /// DrawRect
     /// </summary>
-    public static void DrawRect(Vector2 topLeft, double width, double height, double color, double thickness)
+    public static void DrawRect(Vector2 topLeft, double width, double height, PicoColor color, double thickness)
         => Orch.GraphicsManager.DrawRect(topLeft, width, height, BasePalette.ElementAt((int)color).Key, thickness);
     
     public static void DrawRect(Vector2 topLeft, double width, double height, Color color, double thickness)
         => Orch.GraphicsManager.DrawRect(topLeft, width, height, color, thickness);
         
-    public static void DrawRect(Rectangle rect, double color, double thickness)
+    public static void DrawRect(Rectangle rect, PicoColor color, double thickness)
         => Orch.GraphicsManager.DrawRect(new(rect.X, rect.Y), rect.Width, rect.Height,
                 BasePalette.ElementAt((int)color).Key, thickness);
     

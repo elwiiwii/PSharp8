@@ -39,7 +39,7 @@ internal sealed class LruCache<TKey, TValue>
         {
             if (_currentFrame - lastAccessed > _staleTtlFrames)
             {
-                (toRemove ??= new()).Add(key);
+                (toRemove ??= []).Add(key);
                 value.Dispose();
             }
         }

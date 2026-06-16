@@ -36,8 +36,7 @@ internal class PaletteManager
 
     internal void SetTransparency(Color key, int opacity)
     {
-        if (!_paletteMap.TryGetValue(key, out var existing))
-            existing = key;
+        var existing = _paletteMap.GetValueOrDefault(key, key);
 
         existing.A = (byte)Math.Clamp(opacity, 0, 255);
         _paletteMap[key] = existing;

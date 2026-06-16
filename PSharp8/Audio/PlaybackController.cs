@@ -8,13 +8,8 @@ internal class PlaybackController
 
     private OggStreamPlayer? _currentPlayer;
     private OggStreamPlayer? _outgoingPlayer;
-    private int? _currentTrackIndex;
     private int? _currentChannel;
-    private float _currentVolume;
-    private int _currentPartIndex;
     private Track? _currentTrack;
-    private int? _outgoingTrackIndex;
-    private double _playbackPositionMs;
 
     internal PlaybackController(string musicDirectory)
     {
@@ -23,21 +18,17 @@ internal class PlaybackController
 
     #region State Properties
 
+    internal int CurrentPartIndex { get; private set; }
+    internal int? CurrentTrackIndex { get; private set; }
+    internal float CurrentVolume { get; private set; }
+    internal int? OutgoingTrackIndex { get; private set; }
+    internal double PlaybackPositionMs { get; set; }
+
     internal SoundEffectInstance? CurrentInstance => _currentPlayer?.Instance;
     internal SoundEffectInstance? OutgoingInstance => _outgoingPlayer?.Instance;
-    internal int CurrentPartIndex => _currentPartIndex;
-    internal bool IsPlaying => _currentTrackIndex is not null;
-    internal int? CurrentTrackIndex => _currentTrackIndex;
-    internal float CurrentVolume => _currentVolume;
     internal bool HasCurrentInstance => _currentPlayer is not null;
     internal bool HasOutgoingInstance => _outgoingPlayer is not null;
-    internal int? OutgoingTrackIndex => _outgoingTrackIndex;
-    internal double PlaybackPositionMs
-    {
-        get => _playbackPositionMs;
-        set => _playbackPositionMs = value;
-    }
-
+    internal bool IsPlaying => CurrentTrackIndex is not null;
     internal bool NeedsPartAdvance =>
         _currentPlayer is not null && _currentTrack is not null
         && _currentPlayer.Instance.State == SoundState.Stopped;
@@ -49,12 +40,12 @@ internal class PlaybackController
     {
         var sameChannel = _currentChannel.HasValue && _currentChannel.Value == track.Channel;
         if (!sameChannel)
-            _playbackPositionMs = 0.0;
+            PlaybackPositionMs = 0.0;
 
         _currentPlayer = CreatePlayerFromPart(track.Parts[0]);
-        _currentTrackIndex = trackIndex;
+        CurrentTrackIndex = trackIndex;
         _currentChannel = track.Channel;
-        _currentPartIndex = 0;
+        CurrentPartIndex = 0;
         _currentTrack = track;
     }
 
@@ -65,7 +56,7 @@ internal class PlaybackController
         _outgoingPlayer = _currentPlayer;
         _outgoingPlayer!.StopStreaming(); // no longer need audio data for a track being faded out
         _outgoingPlayer.Instance.Volume = 0f;
-        _outgoingTrackIndex = _currentTrackIndex;
+        OutgoingTrackIndex = CurrentTrackIndex;
         _currentPlayer = null;
     }
 
@@ -74,8 +65,8 @@ internal class PlaybackController
         DisposePlayer(ref _currentPlayer);
         _currentPlayer = _outgoingPlayer;
         _outgoingPlayer = null;
-        _outgoingTrackIndex = null;
-        _currentTrackIndex = trackIndex;
+        OutgoingTrackIndex = null;
+        CurrentTrackIndex = trackIndex;
         _currentTrack = track;
         _currentChannel = track.Channel;
     }
@@ -86,9 +77,8 @@ internal class PlaybackController
 
     internal void ApplyVolume(float volume)
     {
-        _currentVolume = volume;
-        if (_currentPlayer is not null)
-            _currentPlayer.Instance.Volume = volume;
+        CurrentVolume = volume;
+        _currentPlayer?.Instance.Volume = volume;
     }
 
     /// <summary>
@@ -96,7 +86,7 @@ internal class PlaybackController
     /// </summary>
     internal bool AdvancePart()
     {
-        var nextIndex = _currentPartIndex + 1;
+        int nextIndex = CurrentPartIndex + 1;
         if (nextIndex >= _currentTrack!.Parts.Count)
         {
             StopAndDispose();
@@ -104,9 +94,9 @@ internal class PlaybackController
         }
 
         DisposePlayer(ref _currentPlayer);
-        _currentPartIndex = nextIndex;
+        CurrentPartIndex = nextIndex;
         _currentPlayer = CreatePlayerFromPart(_currentTrack.Parts[nextIndex]);
-        _currentPlayer.Instance.Volume = _currentVolume;
+        _currentPlayer.Instance.Volume = CurrentVolume;
         _currentPlayer.Instance.Play();
         return false;
     }
@@ -115,13 +105,13 @@ internal class PlaybackController
     {
         DisposePlayer(ref _outgoingPlayer);
         DisposePlayer(ref _currentPlayer);
-        _currentTrackIndex = null;
+        CurrentTrackIndex = null;
         _currentChannel = null;
-        _currentVolume = 0f;
-        _playbackPositionMs = 0.0;
-        _currentPartIndex = 0;
+        CurrentVolume = 0f;
+        PlaybackPositionMs = 0.0;
+        CurrentPartIndex = 0;
         _currentTrack = null;
-        _outgoingTrackIndex = null;
+        OutgoingTrackIndex = null;
     }
 
     #endregion
@@ -129,7 +119,7 @@ internal class PlaybackController
 
     private OggStreamPlayer CreatePlayerFromPart(TrackPart part)
     {
-        var path = Path.Combine(_musicDirectory, part.Filename + ".ogg");
+        string path = Path.Combine(_musicDirectory, part.Filename + ".ogg");
         if (!File.Exists(path))
             throw new FileNotFoundException(
                 $"Music file '{part.Filename}' not found in directory '{_musicDirectory}'.", path);
