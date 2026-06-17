@@ -33,18 +33,10 @@ internal class SceneSetup : ISceneSetup
         }
     }
 
-    internal void ResetAccumulators()
-    {
-        foreach (var reg in _updateRegistrations)
-            reg.Accumulator = TimeSpan.Zero;
-        foreach (var reg in _drawRegistrations)
-            reg.Accumulator = TimeSpan.Zero;
-    }
-
     public IFunctionHandle RegisterUpdate(Action callback, double fps,
         PauseBehavior pauseBehavior = PauseBehavior.Pause)
     {
-        var reg = new FunctionRegistration { Callback = callback, Fps = fps, PauseBehavior = pauseBehavior };
+        var reg = new FunctionRegistration { Callback = callback, PauseBehavior = pauseBehavior };
         if (!_hasInputReceiver)
         {
             reg.ReceivesInput = true;
@@ -57,7 +49,7 @@ internal class SceneSetup : ISceneSetup
     public IFunctionHandle RegisterDraw(Action callback, double fps,
         PauseBehavior pauseBehavior = PauseBehavior.Pause)
     {
-        var reg = new FunctionRegistration { Callback = callback, Fps = fps, PauseBehavior = pauseBehavior };
+        var reg = new FunctionRegistration { Callback = callback, PauseBehavior = pauseBehavior };
         _drawRegistrations.Add(reg);
         return reg;
     }

@@ -2,16 +2,6 @@ namespace PSharp8.Scene;
 
 internal class SceneManager
 {
-    /// <summary>
-    /// Maximum number of fixed-timestep iterations per <c>InternalUpdate</c>
-    /// call. Prevents the "spiral of death" where a long frame hitch causes
-    /// the accumulator to fire dozens of catch-up steps, tanking performance
-    /// and making input unresponsive. If the limit is exceeded, the remaining
-    /// accumulator time is discarded and the scene resumes fresh on the next
-    /// frame.
-    /// </summary>
-    private const int MaxStepsPerFrame = 5;
-
     private readonly IInputManager _inputManager;
     private readonly Action<IScene>? _onSceneCreated;
     private readonly Action<IScene>? _onBeforeSceneCallbacks;
@@ -89,8 +79,6 @@ internal class SceneManager
                 _stack.RemoveAt(_stack.Count - 1);
                 sceneChanged = true;
             }
-            if (_stack.Count > 0)
-                _stack[^1].Setup.ResetAccumulators();
         }
 
         if (sceneChanged)
@@ -110,34 +98,22 @@ internal class SceneManager
             {
                 if (!reg.Enabled) continue;
                 if (!isTop && reg.PauseBehavior == PauseBehavior.Pause) continue;
-                reg.Accumulator += elapsed;
-                TimeSpan interval = TimeSpan.FromSeconds(1.0 / reg.Fps);
-                int steps = 0;
-                while (reg.Accumulator >= interval && steps < MaxStepsPerFrame)
+                if (!isTop && reg.PauseBehavior == PauseBehavior.ContinueWithoutInputs)
                 {
-                    reg.Accumulator -= interval;
-                    steps++;
-                    if (!isTop && reg.PauseBehavior == PauseBehavior.ContinueWithoutInputs)
-                    {
-                        _inputManager.InputBlocked = true;
-                        reg.Callback();
-                        _inputManager.InputBlocked = false;
-                    }
-                    else
-                    {
-                        reg.Callback();
-                    }
-
-                    // Consume input state after the primary registration's
-                    // callback on the top scene. This ensures a single press
-                    // generates at most one Btnp() hit per fixed-timestep step.
-                    if (isTop && reg.ReceivesInput)
-                        _inputManager.ConsumePressedFlags();
+                    _inputManager.InputBlocked = true;
+                    reg.Callback();
+                    _inputManager.InputBlocked = false;
+                }
+                else
+                {
+                    reg.Callback();
                 }
 
-                // Spiral-of-death guard: discard remainder when max steps hit
-                if (steps >= MaxStepsPerFrame)
-                    reg.Accumulator = TimeSpan.Zero;
+                // Consume input state after the primary registration's
+                // callback on the top scene. This ensures a single press
+                // generates at most one Btnp() hit per game frame.
+                if (isTop && reg.ReceivesInput)
+                    _inputManager.ConsumePressedFlags();
             }
         }
     }
@@ -154,19 +130,7 @@ internal class SceneManager
             {
                 if (!reg.Enabled) continue;
                 if (!isTop && reg.PauseBehavior == PauseBehavior.Pause) continue;
-                reg.Accumulator += elapsed;
-                var interval = TimeSpan.FromSeconds(1.0 / reg.Fps);
-                int steps = 0;
-                while (reg.Accumulator >= interval && steps < MaxStepsPerFrame)
-                {
-                    reg.Accumulator -= interval;
-                    steps++;
-                    reg.Callback();
-                }
-
-                // Spiral-of-death guard: discard remainder when max steps hit
-                if (steps >= MaxStepsPerFrame)
-                    reg.Accumulator = TimeSpan.Zero;
+                reg.Callback();
             }
         }
     }

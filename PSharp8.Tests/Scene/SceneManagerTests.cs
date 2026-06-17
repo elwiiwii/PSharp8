@@ -17,10 +17,8 @@ public class SceneManagerTests
     private static SceneManager BuildWithScene(Action<ISceneSetup> configure)
     {
         var mock = new Mock<IInputManager>();
-        var sut = new SceneManager(mock.Object);
-        sut.ScheduleScene(() => new TestScene(configure));
-        sut.InternalUpdate(TimeSpan.Zero); // applies the queued transition
-        return sut;
+        var scene = new TestScene(configure);
+        return new SceneManager(mock.Object, initialScene: scene);
     }
 
     private sealed class TestScene : IScene
@@ -43,9 +41,8 @@ public class SceneManagerTests
         Action<ISceneSetup> configureB)
     {
         var mock = new Mock<IInputManager>();
-        var sut = new SceneManager(mock.Object);
-        sut.ScheduleScene(() => new TestScene(configureA));
-        sut.InternalUpdate(TimeSpan.Zero); // applies scene A
+        var sceneA = new TestScene(configureA);
+        var sut = new SceneManager(mock.Object, initialScene: sceneA);
         sut.PushScene(() => new TestScene(configureB));
         sut.InternalUpdate(TimeSpan.Zero); // applies the push
         return sut;
@@ -67,53 +64,8 @@ public class SceneManagerTests
 
     // --------------------------------------------------------------
     #endregion
-    #region Single callback
+    #region Single callback — frame-rate-driven
     // --------------------------------------------------------------
-
-    [Fact]
-    public void InternalUpdate_FiresCallback_WhenElapsedReachesInterval()
-    {
-        var callCount = 0;
-        var sut = BuildWithScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
-
-        callCount.Should().Be(1);
-    }
-
-    [Fact]
-    public void InternalUpdate_DoesNotFireCallback_WhenElapsedBelowInterval()
-    {
-        var callCount = 0;
-        var sut = BuildWithScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(99));
-
-        callCount.Should().Be(0);
-    }
-
-    [Fact]
-    public void InternalUpdate_AccumulatesAcrossMultipleTicks()
-    {
-        var callCount = 0;
-        var sut = BuildWithScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // accumulated: 60ms — no fire
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // accumulated: 120ms — fires once
-
-        callCount.Should().Be(1);
-    }
-
-    [Fact]
-    public void InternalUpdate_FiresCallbackTwice_WhenElapsedCoversMultipleIntervals()
-    {
-        var callCount = 0;
-        var sut = BuildWithScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(250)); // 200ms consumed, 50ms remainder
-
-        callCount.Should().Be(2);
-    }
 
     [Fact]
     public void InternalUpdate_DoesNotFireCallback_BeforeSceneIsApplied()
@@ -126,31 +78,6 @@ public class SceneManagerTests
         sut.ScheduleScene(() => new TestScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10)));
 
         callCount.Should().Be(0);
-    }
-
-    // --------------------------------------------------------------
-    #endregion
-    #region Multiple callbacks
-    // --------------------------------------------------------------
-
-    [Fact]
-    public void InternalUpdate_TwoCallbacksAtDifferentFps_FireIndependently()
-    {
-        var aCount = 0;
-        var bCount = 0;
-        var sut = BuildWithScene(setup =>
-        {
-            setup.RegisterUpdate(() => aCount++, fps: 10); // fires every 100ms
-            setup.RegisterUpdate(() => bCount++, fps: 5);  // fires every 200ms
-        });
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A fires (total: A=1, B=0)
-        aCount.Should().Be(1);
-        bCount.Should().Be(0);
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A fires again, B fires once (total: A=2, B=1)
-        aCount.Should().Be(2);
-        bCount.Should().Be(1);
     }
 
     // --------------------------------------------------------------
@@ -173,19 +100,6 @@ public class SceneManagerTests
     }
 
     [Fact]
-    public void ScheduleScene_ResetsAccumulator_WhenReplacingScene()
-    {
-        var bCount = 0;
-        var sut = BuildWithScene(setup => setup.RegisterUpdate(() => { }, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // accumulates 60ms — does not fire
-        sut.ScheduleScene(() => new TestScene(setup => setup.RegisterUpdate(() => bCount++, fps: 10)));
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // applies B; B has 60ms — below 100ms threshold
-
-        bCount.Should().Be(0);
-    }
-
-    [Fact]
     public void ScheduleScene_ClearsEntireStack_WhenPushedScenesExist()
     {
         var aCount = 0;
@@ -195,12 +109,16 @@ public class SceneManagerTests
             configureA: setup => setup.RegisterUpdate(() => aCount++, fps: 10),
             configureB: setup => setup.RegisterUpdate(() => bCount++, fps: 10));
 
+        // bCount was incremented during BuildWithPushedScene (B fired as top scene)
+        var beforeA = aCount;
+        var beforeB = bCount;
+
         sut.ScheduleScene(() => new TestScene(setup => setup.RegisterUpdate(() => cCount++, fps: 10)));
         sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
 
         cCount.Should().Be(1);
-        aCount.Should().Be(0);
-        bCount.Should().Be(0);
+        aCount.Should().Be(beforeA, "A was cleared by schedule and should not fire again");
+        bCount.Should().Be(beforeB, "B was cleared by schedule and should not fire again");
     }
 
     [Fact]
@@ -211,9 +129,12 @@ public class SceneManagerTests
             configureA: setup => setup.RegisterUpdate(() => { }, fps: 10),
             configureB: setup => setup.RegisterUpdate(() => bCount++, fps: 10));
 
+        // bCount was incremented once during BuildWithPushedScene (B as top scene)
+        bCount.Should().Be(1);
+
         sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
 
-        bCount.Should().Be(1);
+        bCount.Should().Be(2, "B fires again on the second InternalUpdate");
     }
 
     [Fact]
@@ -240,10 +161,11 @@ public class SceneManagerTests
             configureB: setup => setup.RegisterUpdate(() => { }, fps: 10));
 
         sut.PopScene();
-        sut.InternalUpdate(TimeSpan.Zero);  // applies the pop
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
-
+        sut.InternalUpdate(TimeSpan.Zero);  // applies the pop; A is now top and fires
         aCount.Should().Be(1);
+
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A fires again
+        aCount.Should().Be(2);
     }
 
     [Fact]
@@ -254,33 +176,15 @@ public class SceneManagerTests
             configureA: setup => setup.RegisterUpdate(() => { }, fps: 10),
             configureB: setup => setup.RegisterUpdate(() => bCount++, fps: 10));
 
+        // B fired once during BuildWithPushedScene (as top scene)
+        var before = bCount;
+
         sut.PopScene();
-        sut.InternalUpdate(TimeSpan.Zero);  // applies the pop
+        sut.InternalUpdate(TimeSpan.Zero);  // applies the pop — removes B
         sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
 
-        bCount.Should().Be(0);
-    }
-
-    [Fact]
-    public void PopScene_ResetsRestoredSceneAccumulator()
-    {
-        var aCount = 0;
-        var mock = new Mock<IInputManager>();
-        var sut = new SceneManager(mock.Object);
-        sut.ScheduleScene(() => new TestScene(setup => setup.RegisterUpdate(() => aCount++, fps: 10)));
-        sut.InternalUpdate(TimeSpan.Zero);                  // applies scene A
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // A acc = 60ms — does not fire
-
-        sut.PushScene(() => new TestScene(setup => setup.RegisterUpdate(() => { }, fps: 10)));
-        sut.InternalUpdate(TimeSpan.Zero);                  // applies the push
-
-        sut.PopScene();
-        sut.InternalUpdate(TimeSpan.Zero);                  // applies the pop — A restored with reset accumulator
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // A has only 60ms since restore — below 100ms
-
-        aCount.Should().Be(0);
+        // B should not have fired again after pop
+        bCount.Should().Be(before);
     }
 
     // --------------------------------------------------------------
@@ -309,9 +213,10 @@ public class SceneManagerTests
             configureA: setup => setup.RegisterUpdate(() => aCount++, fps: 10, PauseBehavior.Continue),
             configureB: setup => setup.RegisterUpdate(() => { }, fps: 10));
 
+        // A fired once during BuildWithPushedScene (as background, Continue)
         sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
 
-        aCount.Should().Be(1);
+        aCount.Should().Be(2, "A fires every frame as background with Continue");
     }
 
     [Fact]
@@ -341,9 +246,10 @@ public class SceneManagerTests
             configureA: setup => setup.RegisterUpdate(() => aCount++, fps: 10, PauseBehavior.ContinueWithoutInputs),
             configureB: setup => setup.RegisterUpdate(() => { }, fps: 10));
 
+        // A fired once during BuildWithPushedScene (as background, ContinueWithoutInputs)
         sut.InternalUpdate(TimeSpan.FromMilliseconds(100));
 
-        aCount.Should().Be(1);
+        aCount.Should().Be(2, "A fires every frame as background with ContinueWithoutInputs");
     }
 
     [Fact]
@@ -438,43 +344,6 @@ public class SceneManagerTests
     }
 
     [Fact]
-    public void InternalUpdate_FiresAtNewRate_WhenFpsIncreasedMidRun()
-    {
-        var count = 0;
-        IFunctionHandle? handle = null;
-        var sut = BuildWithScene(setup =>
-        {
-            handle = setup.RegisterUpdate(() => count++, fps: 5); // 200ms interval
-        });
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // acc=100ms, below 200ms — no fire
-        count.Should().Be(0);
-
-        handle!.Fps = 10; // new interval = 100ms
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // acc=200ms; fires twice (200≥100, 100≥100)
-
-        count.Should().Be(2);
-    }
-
-    [Fact]
-    public void InternalUpdate_DoesNotFireEarly_WhenFpsDecreasedMidRun()
-    {
-        var count = 0;
-        IFunctionHandle? handle = null;
-        var sut = BuildWithScene(setup =>
-        {
-            handle = setup.RegisterUpdate(() => count++, fps: 10); // 100ms interval
-        });
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // acc=60ms — no fire
-
-        handle!.Fps = 2; // new interval = 500ms
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(60)); // acc=120ms, below 500ms — no fire
-
-        count.Should().Be(0);
-    }
-
-    [Fact]
     public void InternalUpdate_StartsFireBackgroundCallback_WhenPauseBehaviorChangedToContinue()
     {
         IFunctionHandle? handleA = null;
@@ -485,16 +354,19 @@ public class SceneManagerTests
         {
             handleA = setup.RegisterUpdate(() => aCount++, fps: 10, PauseBehavior.Pause);
         }));
-        sut.InternalUpdate(TimeSpan.Zero); // applies scene A
+        sut.InternalUpdate(TimeSpan.Zero); // applies scene A; A fires once as top scene
 
         sut.PushScene(() => new TestScene(setup => setup.RegisterUpdate(() => { }, fps: 10)));
-        sut.InternalUpdate(TimeSpan.Zero); // applies push; A is now background
+        sut.InternalUpdate(TimeSpan.Zero); // applies push; A is now background (Pause → skipped)
 
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A has Pause — skipped
+        // Reset count so we only measure from here
+        aCount = 0;
+
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A has Pause — skipped as background
         aCount.Should().Be(0);
 
         handleA!.PauseBehavior = PauseBehavior.Continue;
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A now continues
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(100)); // A now continues and fires
 
         aCount.Should().Be(1);
     }
@@ -795,17 +667,32 @@ public class SceneManagerTests
 
     // --------------------------------------------------------------
     #endregion
-    #region Input integration — frame-rate mismatch
+    #region Frame-rate-driven behavior
     // --------------------------------------------------------------------------
 
     [Fact]
-    public void InternalUpdate_BtnpCapturesPress_WhenSceneFpsLowerThanGameFps()
+    public void InternalUpdate_FiresAllRegistrations_EveryFrame()
     {
-        // Simulates a 60fps game loop with a 30fps scene.
-        // A button pressed on a frame where the scene callback doesn't fire
-        // should still be visible (via Btnp) when the callback fires later.
-        // Phase 3: SceneManager automatically calls ConsumePressedFlags after
-        // the primary registration's callback, so no manual consume needed.
+        var aCount = 0;
+        var bCount = 0;
+        var sut = BuildWithScene(setup =>
+        {
+            setup.RegisterUpdate(() => aCount++, fps: 10);
+            setup.RegisterUpdate(() => bCount++, fps: 30);
+        });
+
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16)); // both fire once
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16)); // both fire again
+
+        aCount.Should().Be(2);
+        bCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void InternalUpdate_ConsumesInputAfterPrimaryCallback()
+    {
+        // Every frame: the primary registration's callback reads Btnp, then
+        // SceneManager calls ConsumePressedFlags so Btnp returns false subsequently.
         var providerMock = new Mock<IInputProvider>();
         providerMock.Setup(p => p.GetHeldButtons()).Returns(new bool[7]);
         providerMock.Setup(p => p.GetMouseState()).Returns(default(MouseState));
@@ -825,75 +712,12 @@ public class SceneManagerTests
         var held = new bool[7];
         held[(int)PicoButton.Left] = true;
         providerMock.Setup(p => p.GetHeldButtons()).Returns(held);
-        inputManager.Update(TimeSpan.FromMilliseconds(16)); // 60fps input poll
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=16ms < 33ms → no fire
-        btnpResult.Should().BeFalse("callback did not fire yet");
-
-        // Frame 2 — still held
         inputManager.Update(TimeSpan.FromMilliseconds(16));
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=32ms < 33ms → no fire
-        btnpResult.Should().BeFalse("callback did not fire yet");
+        sut.InternalUpdate(TimeSpan.FromMilliseconds(16)); // callback fires
 
-        // Frame 3 — still held
-        inputManager.Update(TimeSpan.FromMilliseconds(16));
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(16));  // accumulator=48ms >= 33ms → fires!
-        // Bug scenario: without latching, btnpResult would be false because
-        // _pressedThisFrame was cleared on frames 2 and 3.
-        // With latching, the press from frame 1 is preserved.
-        btnpResult.Should().BeTrue("press from frame 1 was latched until callback on frame 3");
-
-        // Verify SceneManager consumed the press after the callback
+        btnpResult.Should().BeTrue("fresh press detected");
+        // SceneManager consumed after primary callback
         inputManager.Btnp(PicoButton.Left, 0).Should().BeFalse("SceneManager consumed after primary callback");
-    }
-
-    // --------------------------------------------------------------------------
-    #endregion
-    #region Spiral of death prevention
-    // --------------------------------------------------------------------------
-
-    [Fact]
-    public void InternalUpdate_LimitsAccumulatorSteps_WhenLargeElapsedTime()
-    {
-        // A massive elapsed time (e.g., after a hitch) should not trigger an
-        // unbounded number of catch-up callbacks. The spiral-of-death guard
-        // caps at MaxStepsPerFrame (5) and discards the remainder.
-        const int maxExpectedSteps = 5;
-        var callCount = 0;
-        var sut = BuildWithScene(setup =>
-            setup.RegisterUpdate(() => callCount++, fps: 30));
-
-        // Simulate a 500ms hitch — would be 15+ steps without the guard
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(500));
-
-        callCount.Should().BeLessThanOrEqualTo(maxExpectedSteps);
-    }
-
-    [Fact]
-    public void InternalUpdate_DoesNotDiscardAccumulator_WhenBelowStepLimit()
-    {
-        // Normal operation: elapsed time within the step limit should work
-        // identically to the unbounded accumulator.
-        var callCount = 0;
-        var sut = BuildWithScene(setup =>
-            setup.RegisterUpdate(() => callCount++, fps: 10));
-
-        sut.InternalUpdate(TimeSpan.FromMilliseconds(250)); // 2 steps at 100ms each
-
-        callCount.Should().Be(2);
-    }
-
-    [Fact]
-    public void InternalDraw_LimitsAccumulatorSteps_WhenLargeElapsedTime()
-    {
-        const int maxExpectedSteps = 5;
-        var callCount = 0;
-        var sut = BuildWithScene(setup =>
-            setup.RegisterDraw(() => callCount++, fps: 30));
-
-        // Simulate a 500ms hitch — would be 15+ steps without the guard
-        sut.InternalDraw(TimeSpan.FromMilliseconds(500));
-
-        callCount.Should().BeLessThanOrEqualTo(maxExpectedSteps);
     }
 
     // --------------------------------------------------------------------------
