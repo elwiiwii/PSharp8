@@ -89,7 +89,7 @@ public class GameOrchestrator : IDisposable
             },
             onSceneRemoved: RemoveSceneAssets);
 
-        var (rtW, rtH) = SceneManager.TopResolution;
+        var (rtW, rtH) = SceneManager.Resolution;
         _renderTarget = CreateGameRenderTarget(rtW, rtH);
 
         MathManager = new MathManager();
@@ -222,7 +222,7 @@ public class GameOrchestrator : IDisposable
 
     public void Draw(TimeSpan elapsed)
     {
-        var (resW, resH) = SceneManager.TopResolution;
+        var (resW, resH) = SceneManager.Resolution;
         if (_renderTarget.Width != resW || _renderTarget.Height != resH)
         {
             _renderTarget.Dispose();

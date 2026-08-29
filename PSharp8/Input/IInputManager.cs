@@ -6,7 +6,6 @@ public interface IInputManager
     bool Btn(PicoButton button, int player);
     bool Btnp(PicoButton button, int player, bool repeat = true);
     PicoMouseState MouseState();
-    bool InputBlocked { get; set; }
     void Update(TimeSpan elapsed);
 
     /// <summary>

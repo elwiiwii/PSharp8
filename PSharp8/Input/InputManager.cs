@@ -43,8 +43,6 @@ internal class InputManager : IInputManager
         _config = config ?? new BtnpConfig();
     }
 
-    public bool InputBlocked { get; set; }
-
     internal void UpdateConfig(BtnpConfig config)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
@@ -122,8 +120,6 @@ internal class InputManager : IInputManager
 
     public int Btn()
     {
-        if (InputBlocked) return 0;
-
         int result = 0;
         for (int i = 0; i < ButtonCount; i++)
         {
@@ -136,12 +132,11 @@ internal class InputManager : IInputManager
     public bool Btn(PicoButton button, int player)
     {
         int i = (int)button;
-        return !InputBlocked && _heldNow[i] && !_blockUntilRelease[i];
+        return _heldNow[i] && !_blockUntilRelease[i];
     }
 
     public bool Btnp(PicoButton button, int player, bool repeat = true)
     {
-        if (InputBlocked) return false;
         int i = (int)button;
         if (_blockUntilRelease[i]) return false;
 

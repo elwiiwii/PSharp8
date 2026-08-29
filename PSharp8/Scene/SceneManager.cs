@@ -6,10 +6,9 @@ internal class SceneManager
     private readonly Action<IScene>? _onSceneCreated;
     private readonly Action<IScene>? _onBeforeSceneCallbacks;
     private readonly Action<IScene>? _onSceneRemoved;
-    private Func<IScene>? _pendingSchedule;
-    private Func<IScene>? _pendingPush;
-    private bool _pendingPop;
-    private readonly List<(IScene Scene, SceneSetup Setup)> _stack = [];
+    private readonly SceneSetup _setup = new();
+    private Func<IScene>? _pendingScene;
+    private IScene? _current;
 
     internal SceneManager(
         IInputManager inputManager,
@@ -25,126 +24,52 @@ internal class SceneManager
 
         if (initialScene is not null)
         {
-            var setup = new SceneSetup();
-            initialScene.Init(setup);
-            setup.ApplyPendingResolution();
-            _stack.Add((initialScene, setup));
+            initialScene.Init(_setup);
+            _current = initialScene;
         }
     }
 
     internal void ScheduleScene(Func<IScene> factory)
     {
-        _pendingSchedule = factory;
-        _pendingPush = null;
-        _pendingPop = false;
-    }
-
-    internal void PushScene(Func<IScene> factory)
-    {
-        _pendingPush = factory;
-    }
-
-    internal void PopScene()
-    {
-        _pendingPop = true;
+        _pendingScene = factory;
     }
 
     internal void InternalUpdate(TimeSpan elapsed)
     {
-        bool sceneChanged = false;
+        if (_pendingScene is not null)
+        {
+            var factory = _pendingScene;
+            _pendingScene = null;
 
-        if (_pendingSchedule is not null)
-        {
-            var factory = _pendingSchedule;
-            _pendingSchedule = null;
-            foreach (var entry in _stack)
-                _onSceneRemoved?.Invoke(entry.Scene);
-            _stack.Clear();
-            _stack.Add(CreateAndInitScene(factory));
-            sceneChanged = true;
-        }
-        else if (_pendingPush is not null)
-        {
-            var factory = _pendingPush;
-            _pendingPush = null;
-            _stack.Add(CreateAndInitScene(factory));
-            sceneChanged = true;
-        }
-        else if (_pendingPop)
-        {
-            _pendingPop = false;
-            if (_stack.Count > 0)
-            {
-                _onSceneRemoved?.Invoke(_stack[^1].Scene);
-                _stack.RemoveAt(_stack.Count - 1);
-                sceneChanged = true;
-            }
-        }
+            if (_current is not null)
+                _onSceneRemoved?.Invoke(_current);
 
-        if (sceneChanged)
+            var scene = factory();
+            _onSceneCreated?.Invoke(scene);
+            scene.Init(_setup);
+            _current = scene;
+
             _inputManager.ResetInputStates();
-
-        if (_stack.Count == 0) return;
-
-        foreach (var entry in _stack)
-            entry.Setup.ApplyPendingResolution();
-
-        for (int i = 0; i < _stack.Count; i++)
-        {
-            _onBeforeSceneCallbacks?.Invoke(_stack[i].Scene);
-            bool isTop = i == _stack.Count - 1;
-            SceneSetup setup = _stack[i].Setup;
-            foreach (var reg in setup.UpdateRegistrations)
-            {
-                if (!reg.Enabled) continue;
-                if (!isTop && reg.PauseBehavior == PauseBehavior.Pause) continue;
-                if (!isTop && reg.PauseBehavior == PauseBehavior.ContinueWithoutInputs)
-                {
-                    _inputManager.InputBlocked = true;
-                    reg.Callback();
-                    _inputManager.InputBlocked = false;
-                }
-                else
-                {
-                    reg.Callback();
-                }
-
-                // Consume input state after the primary registration's
-                // callback on the top scene. This ensures a single press
-                // generates at most one Btnp() hit per game frame.
-                if (isTop && reg.ReceivesInput)
-                    _inputManager.ConsumePressedFlags();
-            }
         }
+
+        if (_current is null) return;
+
+        _onBeforeSceneCallbacks?.Invoke(_current);
+        _current.Update();
+
+        // A single press generates at most one Btnp() hit per game frame.
+        _inputManager.ConsumePressedFlags();
     }
 
     internal void InternalDraw(TimeSpan elapsed)
     {
-        if (_stack.Count == 0) return;
-
-        for (int i = 0; i < _stack.Count; i++)
-        {
-            bool isTop = i == _stack.Count - 1;
-            var setup = _stack[i].Setup;
-            foreach (var reg in setup.DrawRegistrations)
-            {
-                if (!reg.Enabled) continue;
-                if (!isTop && reg.PauseBehavior == PauseBehavior.Pause) continue;
-                reg.Callback();
-            }
-        }
+        _current?.Draw();
     }
 
-    private (IScene Scene, SceneSetup Setup) CreateAndInitScene(Func<IScene> factory)
+    internal (int Width, int Height) Resolution => _setup.Resolution;
+
+    private sealed class SceneSetup : ISceneSetup
     {
-        var setup = new SceneSetup();
-        var scene = factory();
-        _onSceneCreated?.Invoke(scene);
-        scene.Init(setup);
-        setup.ApplyPendingResolution();
-        return (scene, setup);
+        public (int Width, int Height) Resolution { get; set; } = (128, 128);
     }
-
-    internal (int Width, int Height) TopResolution
-        => _stack.Count > 0 ? _stack[^1].Setup.ActiveResolution : (128, 128);
 }

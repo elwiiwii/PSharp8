@@ -9,4 +9,5 @@ global using PSharp8.Settings;
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("PSharp8.Tests")]
+[assembly: InternalsVisibleTo("CSharpCraft.Tests")]
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]

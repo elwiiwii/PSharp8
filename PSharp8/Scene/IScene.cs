@@ -4,6 +4,8 @@ public interface IScene
 {
     string? Name { get; }
     void Init(ISceneSetup setup);
+    void Update();
+    void Draw();
     string? SpritesPath { get; }
     string? MapPath { get; }
     string? FlagData { get; }

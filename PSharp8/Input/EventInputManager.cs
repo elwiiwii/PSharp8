@@ -52,8 +52,6 @@ internal class EventInputManager
         BuildReverseMap();
     }
 
-    public bool InputBlocked { get; set; }
-
     private void BuildReverseMap()
     {
         _sourceToButtons = new Dictionary<InputSource, List<PicoButton>>();
@@ -156,14 +154,11 @@ internal class EventInputManager
 
     public bool Btn(int button, int player)
     {
-        if (InputBlocked) return false;
         return _heldNow[button];
     }
 
     public bool Btnp(int button, int player)
     {
-        if (InputBlocked) return false;
-
         // Pause never auto-repeats
         if (button == (int)PicoButton.Pause)
             return _pressedThisFrame[button] && !_wasHeld[button];

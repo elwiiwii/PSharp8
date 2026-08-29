@@ -38,6 +38,8 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     {
         public string? Name => null;
         public void Init(ISceneSetup setup) { }
+        public void Update() { }
+        public void Draw() { }
         public string? SpritesPath => null;
         public string? MapPath => null;
         public string? FlagData => null;
@@ -45,10 +47,21 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
         public IReadOnlyList<SfxPack> Sfx => [];
     }
 
-    private sealed class TestScene(Action<ISceneSetup> configure) : IScene
+    private sealed class TestScene : IScene
     {
+        private readonly Action<ISceneSetup> _init;
+        private readonly Action _update;
+
+        public TestScene(Action<ISceneSetup>? init = null, Action? update = null)
+        {
+            _init = init ?? (_ => { });
+            _update = update ?? (() => { });
+        }
+
         public string? Name => null;
-        public void Init(ISceneSetup setup) => configure(setup);
+        public void Init(ISceneSetup setup) => _init(setup);
+        public void Update() => _update();
+        public void Draw() { }
         public string? SpritesPath => null;
         public string? MapPath => null;
         public string? FlagData => null;
@@ -61,6 +74,8 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     {
         public string? Name => null;
         public void Init(ISceneSetup setup) { }
+        public void Update() { }
+        public void Draw() { }
         public string? SpritesPath => "NonExistentSprite";
         public string? MapPath => null;
         public string? FlagData => null;
@@ -222,7 +237,7 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     public void Update_FiresSceneCallbacks_WhenElapsedReachesInterval()
     {
         var callCount = 0;
-        var scene = new TestScene(setup => setup.RegisterUpdate(() => callCount++, fps: 10));
+        var scene = new TestScene(update: () => callCount++);
         using var sut = BuildOrchestrator(scene);
 
         sut.Update(TimeSpan.FromMilliseconds(100));
@@ -267,13 +282,14 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     }
 
     [Fact]
-    public void InternalUpdate_DoesNotThrow_WithTwoScenesOnStack()
+    public void InternalUpdate_DoesNotThrow_AfterSwitchingFromActiveScene()
     {
         using var sut = BuildOrchestrator();
-        sut.SceneManager.PushScene(() => new NullScene());
+        sut.SceneManager.ScheduleScene(() => new NullScene());
+        sut.SceneManager.InternalUpdate(TimeSpan.Zero); // apply first switch
 
-        // apply the push, then tick both scenes
-        sut.SceneManager.InternalUpdate(TimeSpan.Zero);
+        sut.SceneManager.ScheduleScene(() => new NullScene());
+        sut.SceneManager.InternalUpdate(TimeSpan.Zero); // replace active scene
 
         var act = () => sut.SceneManager.InternalUpdate(TimeSpan.FromMilliseconds(16));
 
@@ -281,15 +297,11 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     }
 
     [Fact]
-    public void InternalUpdate_DoesNotThrow_AfterPoppingScene()
+    public void InternalDraw_DoesNotThrow_WithSceneActive()
     {
         using var sut = BuildOrchestrator();
-        sut.SceneManager.PushScene(() => new NullScene());
-        sut.SceneManager.InternalUpdate(TimeSpan.Zero); // apply push
 
-        sut.SceneManager.PopScene();
-
-        var act = () => sut.SceneManager.InternalUpdate(TimeSpan.Zero);
+        var act = () => sut.SceneManager.InternalDraw(TimeSpan.FromMilliseconds(16));
 
         act.Should().NotThrow();
     }

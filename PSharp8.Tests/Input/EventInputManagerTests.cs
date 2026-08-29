@@ -113,16 +113,6 @@ public class EventInputManagerTests
     // --------------------------------------------------------------------------
 
     [Fact]
-    public void Btn_ReturnsFalse_WhenInputBlocked()
-    {
-        var sut = CreateSut();
-        sut.Update(TimeSpan.FromMilliseconds(16), [KeyDown(Keys.Left)]);
-        sut.InputBlocked = true;
-
-        sut.Btn((int)PicoButton.Left, 0).Should().BeFalse();
-    }
-
-    [Fact]
     public void Btn_ReturnsFalse_WhenButtonNotHeld()
     {
         var sut = CreateSut();
@@ -164,16 +154,6 @@ public class EventInputManagerTests
     #endregion
     #region Btnp
     // --------------------------------------------------------------------------
-
-    [Fact]
-    public void Btnp_ReturnsFalse_WhenInputBlocked()
-    {
-        var sut = CreateSut();
-        sut.Update(TimeSpan.FromMilliseconds(16), [KeyDown(Keys.Left)]);
-        sut.InputBlocked = true;
-
-        sut.Btnp((int)PicoButton.Left, 0).Should().BeFalse();
-    }
 
     [Fact]
     public void Btnp_ReturnsTrue_OnFreshPress()
