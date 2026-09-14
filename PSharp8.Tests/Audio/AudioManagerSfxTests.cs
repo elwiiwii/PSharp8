@@ -250,4 +250,57 @@ public class AudioManagerSfxPlaybackTests(FnaFixture fixture) : GraphicsTestBase
 
     // -------------------------------------------------------------------------
     #endregion
+    #region StopAllSfx -- releasing instances before their SoundEffects die
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public void StopAllSfx_DisposesAndClearsTrackedInstances()
+    {
+        var sfx = FnaFixture.CreateSilentSoundEffect();
+        _ownedDisposables.Add(sfx);
+        var sut = CreateSut(new Dictionary<string, SoundEffect> { { "pcraft_og_11", sfx } });
+        sut.SetSfxPacks([new SfxPack("original", "pcraft_og_")]);
+        sut.SetActiveSfxPack("original");
+        sut.Sfx(11);
+        var instance = sut.SfxInstances[0];
+
+        sut.StopAllSfx();
+
+        instance.IsDisposed.Should().BeTrue();
+        sut.SfxInstances.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void StopAllSfx_IsIdempotent_WhenNoInstancesAreTracked()
+    {
+        var sut = CreateSut(new Dictionary<string, SoundEffect>());
+
+        var act = () => sut.StopAllSfx();
+
+        act.Should().NotThrow();
+        sut.SfxInstances.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Dispose_DoesNotThrow_WhenStopAllSfxRanBeforeSoundEffectDisposal()
+    {
+        // Scene-switch order: release tracked instances, then the owner disposes the
+        // SoundEffect they came from. FNA invalidates instances with their SoundEffect,
+        // so a later Stop()/Dispose() on a stale instance would throw ObjectDisposedException.
+        var sfx = FnaFixture.CreateSilentSoundEffect();
+        var sut = CreateSut(new Dictionary<string, SoundEffect> { { "pcraft_og_11", sfx } });
+        sut.SetSfxPacks([new SfxPack("original", "pcraft_og_")]);
+        sut.SetActiveSfxPack("original");
+        sut.Sfx(11);
+
+        sut.StopAllSfx();
+        sfx.Dispose();
+
+        var act = () => sut.Dispose();
+
+        act.Should().NotThrow();
+    }
+
+    // -------------------------------------------------------------------------
+    #endregion
 }

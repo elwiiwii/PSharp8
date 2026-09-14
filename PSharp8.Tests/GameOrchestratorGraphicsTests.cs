@@ -20,12 +20,13 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
     #region Helpers
     // --------------------------------------------------
 
-    private GameOrchestrator BuildOrchestrator(IScene? scene = null, IInputProvider? inputProvider = null)
+    private GameOrchestrator BuildOrchestrator(
+        IScene? scene = null, IInputProvider? inputProvider = null, string sfxDirectory = ".")
     {
         scene ??= new NullScene();
         return new GameOrchestrator(
             ".",
-            ".",
+            sfxDirectory,
             ".",
             scene,
             _gd,
@@ -81,6 +82,20 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
         public string? FlagData => null;
         public IReadOnlyList<Soundtrack> Music => [];
         public IReadOnlyList<SfxPack> Sfx => [];
+    }
+
+    // Declares a real SFX pack so LoadSceneAssets populates a SoundEffect dictionary.
+    private sealed class SfxScene : IScene
+    {
+        public string? Name => null;
+        public void Init(ISceneSetup setup) { }
+        public void Update() { }
+        public void Draw() { }
+        public string? SpritesPath => null;
+        public string? MapPath => null;
+        public string? FlagData => null;
+        public IReadOnlyList<Soundtrack> Music => [];
+        public IReadOnlyList<SfxPack> Sfx => [new SfxPack("test", "pcraft_og_")];
     }
 
     // --------------------------------------------------
@@ -294,6 +309,34 @@ public class GameOrchestratorGraphicsTests : GraphicsTestBase
         var act = () => sut.SceneManager.InternalUpdate(TimeSpan.FromMilliseconds(16));
 
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Update_ReleasesTrackedSfx_WhenSceneIsReplaced()
+    {
+        // A scene switch disposes the outgoing scene's SoundEffects. Any SFX instance
+        // created from them must be released first, or the next audio update throws
+        // ObjectDisposedException on the stale instance.
+        string sfxDirectory = FnaFixture.CreateTempSfxDirectory("pcraft_og_11");
+        try
+        {
+            using var sut = BuildOrchestrator(scene: new SfxScene(), sfxDirectory: sfxDirectory);
+            sut.LoadSfxPacks([new SfxPack("test", "pcraft_og_")], "test");
+            sut.Update(TimeSpan.Zero); // first update loads the scene's SFX dictionary
+            sut.AudioManager.Sfx(11);
+            sut.AudioManager.SfxInstances.Should().ContainSingle();
+
+            sut.SceneManager.ScheduleScene(() => new NullScene());
+
+            var act = () => sut.Update(TimeSpan.Zero);
+
+            act.Should().NotThrow();
+            sut.AudioManager.SfxInstances.Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(sfxDirectory, recursive: true);
+        }
     }
 
     [Fact]

@@ -169,6 +169,8 @@ public class GameOrchestrator : IDisposable
     {
         if (_sceneAssets.TryGetValue(scene, out var assets))
         {
+            AudioManager.StopAllSfx();
+
             assets.TextureManager.Dispose();
             assets.SpriteTexture.Dispose();
             assets.MapTexture.Dispose();
@@ -310,12 +312,13 @@ public class GameOrchestrator : IDisposable
 
     public void Dispose()
     {
+        AudioManager.Dispose();
+
         foreach (var scene in _sceneAssets.Keys.ToList())
             RemoveSceneAssets(scene);
         _pixel.Dispose();
         _spriteBatch.Dispose();
         _textureCache.Dispose();
-        AudioManager.Dispose();
         _renderTarget.Dispose();
     }
 

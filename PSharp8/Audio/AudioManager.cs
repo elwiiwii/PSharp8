@@ -246,17 +246,21 @@ internal class AudioManager : IDisposable
         if (_fade.IsComplete)
             CompleteFade();
     }
-
-    public void Dispose()
+    
+    internal void StopAllSfx()
     {
-        _playback.StopAndDispose();
-
         foreach (var instance in SfxInstances)
         {
             instance.Stop();
             instance.Dispose();
         }
         SfxInstances.Clear();
+    }
+
+    public void Dispose()
+    {
+        _playback.StopAndDispose();
+        StopAllSfx();
     }
 
     #endregion
