@@ -189,6 +189,14 @@ public static class Pico8
 
     public static void Pal(PicoColor index, Color color)
         => Orch.GraphicsManager.Pal(BasePalette.ElementAt((int)index).Key, color);
+    
+    public static void Pal(List<PicoColor> colors)
+    {
+        for (int i = 1; i <= colors.Count; i++)
+        {
+            Orch.GraphicsManager.Pal(BasePalette.ElementAt(i).Key, BasePalette.ElementAt((int)colors[i]).Key);
+        }
+    }
 
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Pal
