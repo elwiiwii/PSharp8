@@ -269,76 +269,76 @@ public static class Pico8
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Rect
     /// </summary>
-    public static void Rect(double xLeft, double yTop, double xRight, double yBottom, PicoColor color)
-        => Orch.GraphicsManager.Rect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
+    public static void Rect(double left, double top, double right, double bot, PicoColor color)
+        => Orch.GraphicsManager.Rect((int)left, (int)top, (int)right, (int)bot,
                 BasePalette.ElementAt((int)color).Key);
 
-    public static void Rect(double xLeft, double yTop, double xRight, double yBottom, Color color)
-        => Orch.GraphicsManager.Rect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, color);
+    public static void Rect(double left, double top, double right, double bot, Color color)
+        => Orch.GraphicsManager.Rect((int)left, (int)top, (int)right, (int)bot, color);
 
-    public static void Rect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, PicoColor color)
-        => Orch.GraphicsManager.Rect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt((int)color).Key);
+    public static void Rect(F32 left, F32 top, F32 right, F32 bot, PicoColor color)
+        => Orch.GraphicsManager.Rect(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), BasePalette.ElementAt((int)color).Key);
 
-    public static void Rect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, Color color)
-        => Orch.GraphicsManager.Rect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), color);
+    public static void Rect(F32 left, F32 top, F32 right, F32 bot, Color color)
+        => Orch.GraphicsManager.Rect(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), color);
 
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Rectfill
     /// </summary>
-    public static void Rectfill(double xLeft, double yTop, double xRight, double yBottom, PicoColor color)
-        => Orch.GraphicsManager.Rectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
+    public static void Rectfill(double left, double top, double right, double bot, PicoColor color)
+        => Orch.GraphicsManager.Rectfill((int)left, (int)top, (int)right, (int)bot,
                 BasePalette.ElementAt((int)color).Key);
 
-    public static void Rectfill(double xLeft, double yTop, double xRight, double yBottom, Color color)
-        => Orch.GraphicsManager.Rectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, color);
+    public static void Rectfill(double left, double top, double right, double bot, Color color)
+        => Orch.GraphicsManager.Rectfill((int)left, (int)top, (int)right, (int)bot, color);
 
-    public static void Rectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, PicoColor color)
-        => Orch.GraphicsManager.Rectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), BasePalette.ElementAt((int)color).Key);
+    public static void Rectfill(F32 left, F32 top, F32 right, F32 bot, PicoColor color)
+        => Orch.GraphicsManager.Rectfill(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), BasePalette.ElementAt((int)color).Key);
 
-    public static void Rectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, Color color)
-        => Orch.GraphicsManager.Rectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), color);
+    public static void Rectfill(F32 left, F32 top, F32 right, F32 bot, Color color)
+        => Orch.GraphicsManager.Rectfill(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), color);
     
     /// <summary>
     /// https://www.lexaloffle.com/bbs/?tid=150992
     /// </summary>
-    public static void Rrect(double xLeft, double yTop, double xRight, double yBottom, double radius, PicoColor color)
-        => Orch.GraphicsManager.Rrect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
+    public static void Rrect(double left, double top, double right, double bot, double radius, PicoColor color)
+        => Orch.GraphicsManager.Rrect((int)left, (int)top, (int)right, (int)bot,
                 (int)radius, BasePalette.ElementAt((int)color).Key);
 
-    public static void Rrect(double xLeft, double yTop, double xRight, double yBottom, double radius, Color color)
-        => Orch.GraphicsManager.Rrect((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, (int)radius, color);
+    public static void Rrect(double left, double top, double right, double bot, double radius, Color color)
+        => Orch.GraphicsManager.Rrect((int)left, (int)top, (int)right, (int)bot, (int)radius, color);
 
-    public static void Rrect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, PicoColor color)
-        => Orch.GraphicsManager.Rrect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius),
+    public static void Rrect(F32 left, F32 top, F32 right, F32 bot, F32 radius, PicoColor color)
+        => Orch.GraphicsManager.Rrect(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), F32.FloorToInt(radius),
                 BasePalette.ElementAt((int)color).Key);
 
-    public static void Rrect(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, Color color)
-        => Orch.GraphicsManager.Rrect(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius), color);
+    public static void Rrect(F32 left, F32 top, F32 right, F32 bot, F32 radius, Color color)
+        => Orch.GraphicsManager.Rrect(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), F32.FloorToInt(radius), color);
 
     /// <summary>
     /// https://www.lexaloffle.com/bbs/?tid=150992
     /// </summary>
-    public static void Rrectfill(double xLeft, double yTop, double xRight, double yBottom, double radius, PicoColor color)
-        => Orch.GraphicsManager.Rrectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom,
+    public static void Rrectfill(double left, double top, double right, double bot, double radius, PicoColor color)
+        => Orch.GraphicsManager.Rrectfill((int)left, (int)top, (int)right, (int)bot,
                 (int)radius, BasePalette.ElementAt((int)color).Key);
 
-    public static void Rrectfill(double xLeft, double yTop, double xRight, double yBottom, double radius, Color color)
-        => Orch.GraphicsManager.Rrectfill((int)xLeft, (int)yTop, (int)xRight, (int)yBottom, (int)radius, color);
+    public static void Rrectfill(double left, double top, double right, double bot, double radius, Color color)
+        => Orch.GraphicsManager.Rrectfill((int)left, (int)top, (int)right, (int)bot, (int)radius, color);
 
-    public static void Rrectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, PicoColor color)
-        => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius),
+    public static void Rrectfill(F32 left, F32 top, F32 right, F32 bot, F32 radius, PicoColor color)
+        => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), F32.FloorToInt(radius),
                 BasePalette.ElementAt((int)color).Key);
 
-    public static void Rrectfill(F32 xLeft, F32 yTop, F32 xRight, F32 yBottom, F32 radius, Color color)
-        => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(xLeft), F32.FloorToInt(yTop),
-                F32.FloorToInt(xRight), F32.FloorToInt(yBottom), F32.FloorToInt(radius), color);
+    public static void Rrectfill(F32 left, F32 top, F32 right, F32 bot, F32 radius, Color color)
+        => Orch.GraphicsManager.Rrectfill(F32.FloorToInt(left), F32.FloorToInt(top),
+                F32.FloorToInt(right), F32.FloorToInt(bot), F32.FloorToInt(radius), color);
     
     /// <summary>
     /// https://pico-8.fandom.com/wiki/Spr

@@ -6,8 +6,8 @@ public interface IScene
     void Init(ISceneSetup setup);
     void Update();
     void Draw();
-    string? SpritesPath { get; }
-    string? MapPath { get; }
+    string? SpriteData { get; }
+    string? MapData { get; }
     string? FlagData { get; }
     IReadOnlyList<Soundtrack> Music { get; }
     IReadOnlyList<SfxPack> Sfx { get; }

@@ -31,8 +31,8 @@ public class SceneManagerTests
         public void Init(ISceneSetup setup) => _init(setup);
         public void Update() => _update();
         public void Draw() => _draw();
-        public string? SpritesPath => null;
-        public string? MapPath => null;
+        public string? SpriteData => null;
+        public string? MapData => null;
         public string? FlagData => null;
         public IReadOnlyList<Soundtrack> Music => [];
         public IReadOnlyList<SfxPack> Sfx => [];
